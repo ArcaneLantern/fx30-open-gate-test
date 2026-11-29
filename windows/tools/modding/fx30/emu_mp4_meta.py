@@ -51,6 +51,11 @@ FUNCS["a6700_200"] = {"config": 0x1EC14C, "stsd": 0x1ED6E0, "prof": 0x1EFA30, "s
 # 0x2e40a4 bytes. main_other() checks the 3840x2560 heights against the A7 IV's stock writer.
 FUNCS["a1_400"] = {"config": 0x222B18 - 0x3F3C, "stsd": 0x2240CC - 0x3F3C, "prof": 0x225DB8 - 0x3F3C, "span": 0x2E5000}
 OTHER["a1_400"] = {"name": "A1 4.00", "design": "ogfile2560_hs_s_a1_v2", "dst": "evidence/a1/encoder/mp4_meta_emu_a1.json"}
+# A7S III 5.01 (2026-11-28, the 4224x2816 state): the A7 IV's writer moved by +0x1134 (build/mp4_meta_sites.py SHIFTED); first segment 0x2eafa4
+# bytes. Used by build/run_og4224_emu_s3.py (track config, stsd entry and PROF entry of every request the stock writer accepts).
+FUNCS["a7s3_501"] = {"config": 0x222B18 + 0x1134, "stsd": 0x2240CC + 0x1134, "prof": 0x225DB8 + 0x1134, "span": 0x2EB000}
+# ZV-E1 2.02 (2026-11-28, the 4224x2816 state): the A7 IV's writer moved by -0x1ae04 (build/mp4_meta_sites.py SHIFTED); first segment 0x2c7ee4 bytes.
+FUNCS["zve1_202"] = {"config": 0x222B18 - 0x1AE04, "stsd": 0x2240CC - 0x1AE04, "prof": 0x225DB8 - 0x1AE04, "span": 0x2c8000}
 OBJ, REQ, OUT, STACK, RET = 0x10000000, 0x10001000, 0x10002000, 0x10100000, 0x10200000
 
 

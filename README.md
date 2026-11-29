@@ -71,6 +71,14 @@ The cause, read from a tester's dump and confirmed in the firmware: the FX30 set
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 
+## One USB connection, and the desktop window (2026-11-29, not run on an FX30 yet)
+
+- **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an FX30 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
+- **The closing read-only session is now optional**: add `--movie-check` (or tick the box in the window or the app) to have it after an apply. Without it the script says what to do instead.
+- **`open_gate_putback` stays one connection per step** (with an unplug and replug between): which put back runs next depends on what the camera answers. The flash and card-speed steps start with the same read-only check, which must show the 6.01 software.
+- **The desktop window**: `windows/open_gate_window.cmd`, `macos/open_gate_window.command` open a window with every write launcher as a button, the boxes *Replug between steps* and *Movie check after apply*, the extra options, Self-test and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS it asks for your password once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
+- **Android app 0.7**: the same one connection; a *Replug between steps* box and a *Movie check after apply* box.
+
 ## Before you start
 
 1. The camera's menu must show **Ver. 6.01**. On any other version, stop and tell us the version.
@@ -102,9 +110,9 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 1. Install the APK (allow installing from unknown sources). It installs beside the other kits' apps; they do not share anything on the phone.
 2. Set the camera as for the PC (below), and also **USB Power Supply: Off**, or it charges from the phone.
-3. **1. Read-only check** first: the apply starts only after a check on this phone said READY. Then **2. Apply to camera**. The "Screen step" box chooses between the four-step apply (ticked) and the three open-gate steps only. Leave the "Sensor variant B" box unticked unless you are doing the A/B test below; **Put back** works for either variant. The **5.7K** box (new in 0.6, not run on any camera) makes Apply, Put back and Dump info use the 5.7K state; read "5.7K" below first. **Dump info** is the debug dump.
+3. **Apply to camera** starts with the read-only check in the same connection (app 0.7): nothing is written unless it says READY. **Read-only check** on its own still works; **Put back** still runs one connection per step. The "Screen step" box chooses between the four-step apply (ticked) and the three open-gate steps only. Leave the "Sensor variant B" box unticked unless you are doing the A/B test below; **Put back** works for either variant. The **5.7K** box (new in 0.6, not run on any camera) makes Apply, Put back and Dump info use the 5.7K state; read "5.7K" below first. **Dump info** is the debug dump.
 4. When Android asks to open *FX30 Open Gate* for the camera, tick **Always** and press OK. It comes up twice: once in Mass Storage, once in service mode.
-5. When the log says **unplug and plug in again**, do that with the phone cable. Never switch the camera off.
+5. When the log says **unplug and plug in again** (Put back, or *Replug between steps* ticked), do that with the phone cable. Otherwise leave the cable in until the log says the run is finished. Never switch the camera off.
 6. **Stop waiting** ends a wait for the camera. It never interrupts a step that is talking to the camera.
 7. Afterwards, **Export logs** writes a zip to `Download/FX30-OpenGate/` on the phone: send that zip back.
 
@@ -173,10 +181,10 @@ If kit v1 is still applied, pull the battery for 10 seconds first.
 1. In the menu, set File Format **XAVC S 4K** and 24p (25p on a PAL camera). S&Q off. De-Squeeze Display Off for now. Proxy Recording Off.
 2. **A stock baseline (new, one minute):** set MOVIE, record a few seconds, stop, stay in MOVIE, connect USB and run `windows/dump_info.cmd`. This shows the stock sensor state in movie mode, which v1's dumps did not capture.
 3. Set STILL. Then pull the battery for 10 seconds and switch on, so that nothing of an earlier run is left. Do not go to MOVIE yet.
-4. Connect USB and run `windows/check_readonly.cmd`. It must say VERDICT READY.
-5. Run `windows/open_gate_apply.cmd`. It starts only if your newest saved check or dump says READY. It asks for the firmware version and for a typed YES.
-6. It runs four steps. Between steps it asks you to **unplug and replug the USB cable. Do not switch the camera off and do not pull the battery** until the script says it is finished.
-7. After the four steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen for five seconds, and plug in again.** The script then runs the debug dump by itself and prints:
+4. Connect USB. (`windows/check_readonly.cmd` first is no longer needed: the apply starts with the same check.)
+5. Run `windows/open_gate_apply.cmd` (or the window). It asks for the firmware version and for a typed YES.
+6. It runs the read-only check and four steps in **one USB connection**: leave the cable in. **Do not switch the camera off and do not pull the battery** until the script says it is finished.
+7. With `--movie-check` (or the window's box), after the four steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen for five seconds, and plug in again.** The script then runs the debug dump by itself and prints:
    - the window the stored record describes (expected: 3968 rows from row 94);
    - the window the **sensor** is programmed for (expected: the same), and **AGREE** or **DO NOT AGREE**;
    - the rear panel's type.

@@ -445,7 +445,9 @@ def run_helper(data):
     try:
         import emu_fx30
     except Exception:
-        text = "fx30read fx30read_v2 %s for ILME-FX30 6.01; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
+        # one identity line (2026-11-29): the one-session apply's check for the flash and card-speed steps reads the identity lines, as last_identity()
+        text = ("fx30read fx30read_v2 %s for ILME-FX30 6.01; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n"
+                "identity (canned) SAME as the 6.01 update\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH)
         return text.encode(), "canned"
     r, text = emu_fx30.run(bytes(data))
     if r.bad:

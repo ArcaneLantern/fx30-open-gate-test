@@ -76,6 +76,14 @@ SHIFTED["fx2_101"] = -0x37B4
 # (the track config 150 of 160 words, the 10 others its five jump-table ADRP/ADD pairs); all nine size sites found by 32 bytes of the A7 IV's
 # context, unique, the same instructions (the A7S III's writer is the same block, at A1 + 0x5070). Checked by build/emu_mp4_meta.py --build a1_400.
 SHIFTED["a1_400"] = -0x3F3C
+# A7S III 5.01 (2026-11-28, the 4224x2816 state): the A7 IV's writer moved by +0x1134 (the A1's block + 0x5070). The two 4K heights are the sites of
+# the contributed ogfile2560_hs_s_s3_v2 (0x223cc4, 0x223d10; repo a7siii-open-gate-test, pull request 4); all nine size sites hold the A7 IV's
+# instructions there (check(), run by build_og57.py --build a7s3_501 --meta). Checked by build/emu_mp4_meta.py --build a7s3_501.
+SHIFTED["a7s3_501"] = 0x1134
+# ZV-E1 2.02 (2026-11-28, the ZV-E1's 4224x2816 state): the A7 IV's writer moved by -0x1ae04. The two 4K heights are the sites of the contributed
+# ogfile2560_hs_s_zv_v2 (0x207d8c, 0x207dd8; repo zve1-open-gate-test, pull request 2, which ran on a ZV-E1); all nine size sites hold the A7 IV's
+# instructions there (check(), run by build_og57.py --build zve1_202 --meta). Checked by build/run_og4224_emu_s3.py --build zve1_202.
+SHIFTED["zve1_202"] = -0x1AE04
 
 
 # A6700 2.00 (2026-11-26, modding/A6700_PORT_ENCODER.md): the same writer source in another compile (libmpr.so 3,180,832 bytes). Track config
@@ -108,9 +116,17 @@ FULL = {"fx30_601": {"size": {"avc_h": (0x21FF68, ("mov", "w6, #0x870"), "MP4 tr
                                  (0x222F74, ("ldrh", "w0, [x1, #0x2a]"), "MOVW0", "PROF profile id 0x222ac0, HEVC chroma code 1: width read -> the constant 3840")]}}
 
 
+# FX3 7.02 (2026-11-28, the FX3's 4224x2816 state): the FX30's nine sites 0x2c lower (the FX30's writer is the FX3's relinked body 0x2c higher).
+# The two heights are OTHER_BUILDS["fx3_702"]'s, byte for byte; every site holds the instruction named here (check(), run by build_og57.py --meta).
+FULL["fx3_702"] = {"size": {k: (v[0] - 0x2C,) + v[1:] for k, v in FULL["fx30_601"]["size"].items()},
+                   "width": [(a - 0x2C, d, why.replace("0x221490", "0x221464").replace("0x2230b4", "0x223088")) for a, d, why in FULL["fx30_601"]["width"]],
+                   "profile": [(a - 0x2C, d, kind, why.replace("0x222ac0", "0x222a94")) for a, d, kind, why in FULL["fx30_601"]["profile"]]}
+assert (FULL["fx3_702"]["size"]["avc_h"][0], FULL["fx3_702"]["size"]["hevc_h"][0]) == (OTHER_BUILDS["fx3_702"]["avc_h"][0], OTHER_BUILDS["fx3_702"]["hevc_h"][0])
+
+
 def sites_full(width, height, build):
     """A build whose nine sites are listed in FULL (the A7 IV's instructions and registers at its own addresses)."""
-    assert (width, height) in ((3840, 2560), (5760, 3840)), "the open-gate files of the %s kit" % build
+    assert (width, height) in ((3840, 2560), (5760, 3840), (4224, 2816)), "the open-gate files of the %s kit" % build
     t = FULL[build]
     s = t["size"]
     out = [(s[k][0], MOVZ_W(6, height), s[k][1], s[k][2] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h")]
@@ -145,7 +161,8 @@ def sites(width, height, build="a7iv_602"):
         s = OTHER_BUILDS[build]
         return sorted((s[k][0], MOVZ_W(6, height), s[k][1], s[k][2] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h"))
     # 4672x3120: the native Super 35 file (build/build_og_s35.py, 2026-11-26); the same sites as 5760x3840 with other immediates (not run in emu_mp4_meta.py)
-    assert (width, height) in ((3840, 2560), (5760, 3840), (4672, 3120)), "the open-gate files of this project"
+    # 4224x2816: the A7S III's whole-sensor file (build/build_og_s3_native.py, 2026-11-28); the same nine sites with other immediates
+    assert (width, height) in ((3840, 2560), (5760, 3840), (4672, 3120), (4224, 2816)), "the open-gate files of this project"
     out = [(SIZE_SITES[k][0], MOVZ_W(6, height), SIZE_SITES[k][1], SIZE_SITES[k][2] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h")]
     if width != 3840:
         out += [(SIZE_SITES[k][0], MOVZ_W(7, width), SIZE_SITES[k][1], SIZE_SITES[k][2] + f": 3840 -> {width}") for k in ("avc_w", "hevc_w")]

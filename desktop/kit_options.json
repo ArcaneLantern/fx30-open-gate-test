@@ -1,0 +1,200 @@
+{
+ "format": 1,
+ "kit": "FX30",
+ "title": "FX30 open gate",
+ "subtitle": "Firmware 6.01 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
+ "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx30_apply.py",
+ "sessions": "windows/camera_private",
+ "python": {
+  "windows": "windows/.venv/Scripts/python.exe",
+  "macos": "macos/.venv/bin/python"
+ },
+ "systems": [
+  "windows",
+  "macos"
+ ],
+ "choices": [],
+ "boxes": [
+  {
+   "name": "Replug between steps",
+   "args": [
+    "--replug"
+   ],
+   "default": false,
+   "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved read-only check must say READY first). Off: the read-only check and every step in ONE connection."
+  },
+  {
+   "name": "Movie check after apply",
+   "args": [
+    "--movie-check"
+   ],
+   "default": false,
+   "text": "After an apply: one more read-only session in Movie (unplug, set Movie, plug in again). On the A7S III it corrected a glitchy live view; a short recording does the same. Nothing is written in it."
+  }
+ ],
+ "extra": [
+  "--no-screen",
+  "--no-meta"
+ ],
+ "modes": [
+  {
+   "name": "Self-test",
+   "args": [
+    "--selftest"
+   ]
+  },
+  {
+   "name": "Dry run",
+   "args": [
+    "--dry-run"
+   ]
+  }
+ ],
+ "before": [
+  "Cold boot the camera (battery out for 10 seconds), then switch it on in a still mode (P, A, S or M).",
+  "File Format XAVC S 4K at 24p (25p on a PAL camera). USB Connection Mode: Mass Storage. Keep the camera on throughout.",
+  "Afterwards unplug the cable and set Movie. Do not play clips back on the camera while it is applied."
+ ],
+ "actions": [
+  {
+   "name": "Open gate apply",
+   "args": [
+    "apply"
+   ],
+   "text": "apply the open-gate state: a 3840x2560 file of the 5952x3968 (3:2) sensor window in XAVC HS 4K and XAVC S 4K (24p, 25p on PAL), MP4 headers at 3840x2560, and the rear screen at 3:2 with De-Squeeze Display set for it (four steps after the read-only check, all in ONE USB session). KIT v2 (it also sets the sensor's own window registers, which v1 left stock): NOT YET RUN ON AN FX30."
+  },
+  {
+   "name": "Open gate apply no screen",
+   "args": [
+    "apply",
+    "--no-screen"
+   ],
+   "text": "apply only the three open-gate steps (sensor, output size, encoder), without the screen step."
+  },
+  {
+   "name": "Open gate apply no meta",
+   "args": [
+    "apply",
+    "--no-meta"
+   ],
+   "text": "apply the open-gate state with the encoder step without the MP4 header heights: the files' MP4 headers keep saying 3840x2160."
+  },
+  {
+   "name": "Open gate apply variant b",
+   "args": [
+    "apply",
+    "--variant-b"
+   ],
+   "text": "A/B TEST: apply the open-gate state with the sensor step's VARIANT B (two values differ: first phase-detect row 145, read-out length 2020). Use it only if the default apply gives a full picture with wrong colour."
+  },
+  {
+   "name": "Open gate switch to b",
+   "args": [
+    "switch-to-b"
+   ],
+   "text": "A/B TEST, after a normal apply in the same power-on: change only the sensor step to variant B (two steps after the read-only check, in ONE USB session)."
+  },
+  {
+   "name": "Open gate switch to a",
+   "args": [
+    "switch-to-a"
+   ],
+   "text": "A/B TEST: change the sensor step back from variant B to the default (two steps after the read-only check, in ONE USB session)."
+  },
+  {
+   "name": "Open gate apply 57",
+   "args": [
+    "apply",
+    "--57"
+   ],
+   "text": "5.7K, NOT RUN ON ANY FX30: a real 5760x3840 file of the same 5952x3968 sensor window, in XAVC S 4K at 24p (25p on PAL), about 300 Mbps on the 100M record settings, I and P pictures only (no B frames), MP4 headers at 5760x3840 (four steps from a cold boot, after the read-only check, in ONE USB session)."
+  },
+  {
+   "name": "Open gate apply 57 no meta",
+   "args": [
+    "apply",
+    "--57",
+    "--no-meta"
+   ],
+   "text": "5.7K with the encoder step that leaves the MP4 headers at 3840x2160."
+  },
+  {
+   "name": "Open gate putback 57",
+   "args": [
+    "putback",
+    "--57"
+   ],
+   "text": "put the four 5.7K steps back to stock."
+  },
+  {
+   "name": "Open gate putback",
+   "args": [
+    "putback"
+   ],
+   "text": "put all four steps back to stock (it finds which sensor variant or state is in memory)."
+  },
+  {
+   "name": "Screen putback",
+   "args": [
+    "screen-putback"
+   ],
+   "text": "put back only the screen step."
+  },
+  {
+   "name": "Playback fix apply",
+   "args": [
+    "playback"
+   ],
+   "text": "OPTIONAL, NOT RUN ON ANY CAMERA: in-camera playback of 3840x2560 clips with the A7 IV's decode channel (changes 4 instructions and 1 table word of av-cam.bin; refuses unless the caches can be made to fetch them)."
+  },
+  {
+   "name": "Playback fix putback",
+   "args": [
+    "playback-putback"
+   ],
+   "text": "put back only the playback step."
+  },
+  {
+   "name": "Flash check",
+   "args": [
+    "flash-check"
+   ],
+   "text": "READ-ONLY: what the external-flash step's 17 places hold now (stock, applied or other) and the state of the shoe table, for the report. Nothing is written."
+  },
+  {
+   "name": "Flash apply",
+   "args": [
+    "flash"
+   ],
+   "text": "NEW, NOT RUN ON ANY CAMERA: an external flash with the electronic shutter (the ZV-E1's rule path, the flash menus, the flash shoe IDs; 17 places in the main application's memory). After it: Movie, then back to M, then fit the flash. Independent of the open-gate steps."
+  },
+  {
+   "name": "Flash putback",
+   "args": [
+    "flash-putback"
+   ],
+   "text": "put back only the external-flash step (the flash ban returns at the next switch to Movie and back)."
+  },
+  {
+   "name": "Cardspeed check",
+   "args": [
+    "cardspeed-check"
+   ],
+   "text": "READ-ONLY: whether the card-speed check is stock (READY) or off (APPLIED): the two instructions of libmpr.so the card-speed step changes. Nothing is written."
+  },
+  {
+   "name": "Cardspeed apply",
+   "args": [
+    "cardspeed"
+   ],
+   "text": "NEW, NOT RUN ON ANY CAMERA: turn off the camera's card-speed check (the V90 rule for XAVC S-I, V60 for 200 Mbps, V30, Class 10, CFexpress VPG), e.g. for an NVMe drive in a CFexpress Type A adapter. Two instructions of libmpr.so in memory. After it: take the card out and put it back. Independent of the open-gate steps."
+  },
+  {
+   "name": "Cardspeed putback",
+   "args": [
+    "cardspeed-putback"
+   ],
+   "text": "put back only the card-speed step (the check returns at the next card mount or movie-setting change)."
+  }
+ ]
+}

@@ -9,7 +9,20 @@
   python fx30_apply.py playback | playback-putback  [--dry-run]      (optional, NOT RUN ON ANY CAMERA: in-camera playback)
   python fx30_apply.py flash | flash-putback | flash-check  [--dry-run]   (NOT RUN ON ANY CAMERA: an external flash with the electronic shutter)
   python fx30_apply.py cardspeed | cardspeed-putback | cardspeed-check  [--dry-run]   (NOT RUN ON ANY CAMERA: no card-speed check, e.g. V90 for S-I)
-  (apply and screen take --no-movie-session to leave out the closing read-only session)
+  every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
+
+ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
+USB drive, no unplugging between steps. A run that writes the open-gate, screen, switch or playback steps starts that session with the
+kit's READ-ONLY check (check_readonly's library): nothing is written unless it says VERDICT READY; the flash and card-speed steps start it
+with the same check, which must show the 6.01 software (identity lines all SAME), as their saved check did. So no separate check_readonly
+run is needed first. Each step is still the pinned library, run by fx30_run.py's own per-library code; the session stops at the first step
+that does not end in DONE or NOTHING TO DO (READY or APPLIED for flash-check and cardspeed-check). Before the camera, the whole plan runs on
+the simulated camera. NOT RUN ON AN FX30 YET (it ran on an A7 IV and an FX2).
+  putback        stays one USB session per step: which put back runs next depends on what the camera answered (OTHER_PUTBACK).
+  --replug       the old way for every run: each step in its own USB session, with an unplug and replug in between (and the newest
+                 saved check_readonly must say READY, or show the 6.01 software, first)
+  --movie-check  after apply, screen or a switch: the closing read-only session in Movie (a second connection; see below). Off by default.
+  --dry-run / --selftest also run the whole plan as ONE simulated session (not with --replug, not for putback).
 
 THE EXTERNAL-FLASH TEST (session HS1, 2026-11-27; modding/FX30_FLASH_ENABLE.md; independent of the open-gate steps):
   flash          one step, F19 (design fx30flash_v2), in the main application's memory: the shutter-type rules take the ZV-E1's path (two
@@ -50,7 +63,7 @@ the sensor, shown at 3:2 on the rear screen. How it is built (modding/FX30_PORT.
   - S16 shows the 3:2 picture on the rear screen and sets the camera's own De-Squeeze Display ratios for it (the FX3 kit's screen step).
   - No raw-write-buffer step: the FX30's stock buffer already holds the taller first stage.
 
-  apply    four steps, each its own USB session: L5 sensor side (ogsq_fx30_v2), L16 output size (outsz2560_fx30_v1), L19 encoder side
+  apply    four steps (after the read-only check, in one USB session): L5 sensor side (ogsq_fx30_v2), L16 output size (outsz2560_fx30_v1), L19 encoder side
            (ogfile2560_hs_s_fx30_v2), S16 rear screen at 3:2 with the focus frames and De-Squeeze Display set for the 3:2 picture
            (lcd32dsq_fx30_v1). --no-screen leaves out S16; --no-meta uses N19 (the MP4 headers keep 3840x2160). A step that finds
            its bytes already applied says NOTHING TO DO and counts as passed.
@@ -70,21 +83,24 @@ the sensor, shown at 3:2 on the rear screen. How it is built (modding/FX30_PORT.
            two values a tester reported clean colour with (repo issue 1): first phase-detect row = window row + 51 = 145 instead of 121,
            read-out length 2020 instead of 2014. Sensor registers, picture records and every other step are the same. A is the default
            because its values follow the rule every stock mode obeys; B is for the case that A gives a full picture with wrong colour.
-           switch-to-b = L6 then B5; switch-to-a = B6 then L5; both end with the read-only session in Movie.
+           switch-to-b = L6 then B5; switch-to-a = B6 then L5 (with --movie-check both end with the read-only session in Movie).
   screen / screen-putback   only the screen step (S16) or its put back (S17).
   playback / playback-putback   only the playback step (P29) or its put back (P30), NOT RUN ON ANY CAMERA. Like the FX3, the FX30 opens
            every playback decoder at 4096x2160, so a 3840x2560 clip is expected not to play ("Unable to display"). P29 makes it open the A7 IV's
            7690x4320 channel with its memory (avdec8k_fx30_v1). It changes four instructions of av-cam.bin (kernel code) and one table word;
            the library refuses unless the processors' caches can be made to fetch the new instructions. Independent of the open-gate steps.
 
-The closing session (apply and screen): the script asks for Movie and an unplug and replug and runs the read-only dump itself, which reads
+The closing session (apply, screen and the switches; --movie-check only since 2026-11-29): the script asks for Movie and an unplug and replug
+and runs the read-only dump itself, which reads
 the window the SENSOR is programmed for, what the five stored records say, whether the two agree, the panel type, and the screen state.
 Nothing is written in that session. The sensor gets its registers when the camera sets the movie mode: enter Movie AFTER the apply.
 
 Rules it keeps:
-- It starts only if the newest saved read-only check of this kit says VERDICT READY.
+- It writes only after the read-only check of this kit says VERDICT READY (the flash and card-speed steps: shows the 6.01 software): in the
+  same session (the default), or, with --replug and for putback, the newest saved check_readonly.
 - It stops at the first step that does not end in DONE or NOTHING TO DO, and says what state that leaves.
-- Each step is one pinned library; the runner (fx30_run.py) refuses any other bytes.
+- Each step is one pinned library; the runner (fx30_run.py) refuses any other bytes (in one session: each write must be that step's
+  pinned library, in the planned order).
 Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold
 boot (battery out for 10 seconds) removes it. On the A7S III the power switch removed it as well, so keep the FX30 switched on from
 the first step to the last.
@@ -265,16 +281,135 @@ def step_outcome():
     return None, None
 
 
+# ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
+
+NOT_READY_TEXT = b"fx30read fx30read_v2 check for ILME-FX30 6.01; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+ALSO_OK = {(k, o) for k in ("F18", "V18") for o in ("READY", "APPLIED")}      # the flash and card-speed steps' read-only checks
+
+
+def check_ready(facts):
+    """The read-only check as last_check() reads a saved one: this kit's helper, this camera's software, VERDICT READY. (ok, text)"""
+    f = facts.get("s3") or {}
+    head = f.get("header", "")
+    current = "fx30read_v2 " in head and "ILME-FX30 6.01" in head
+    ok = bool(facts.get("header_ok")) and current and bool(f.get("ready")) and not f.get("identity_differs")
+    return ok, "%s%s" % (f.get("verdict", "no verdict line"), "" if ok else ": nothing is written unless the read-only check says READY")
+
+
+def check_identity(facts):
+    """For the flash and card-speed steps, as last_identity() reads a saved check: this kit's helper and the 6.01 software (identity lines all
+    SAME); the open-gate sites may be stock or applied. (ok, text)"""
+    f = facts.get("s3") or {}
+    head = f.get("header", "")
+    current = "fx30read_v2 " in head and "ILME-FX30 6.01" in head
+    ok = bool(facts.get("header_ok")) and current and not f.get("identity_differs") and bool(f.get("identity_same"))
+    return ok, ("the 6.01 software (%d identity lines SAME)" % f.get("identity_same", 0) if ok else
+                "%s: not the 6.01 software of this kit (%d identity lines differ); nothing is written" % (f.get("verdict", "no verdict line"), f.get("identity_differs", 0)))
+
+
+def one_session_plan(steps, gate):
+    """The read-only check first when the run needs one (nothing is written unless it passes), then the steps."""
+    return (("check",) if gate else ()) + tuple(steps)
+
+
+def kit_adapter(plan, identity=False):
+    import one_session as osn
+    return osn, osn.KitAdapter(fx30_run.R, fx30_run.c, fx30_run, also_ok=ALSO_OK, check_ok=check_identity if identity else check_ready,
+                               name="fx30_one_session_%dsteps" % len(plan))
+
+
+def one_session_selftest(plan, identity=False):
+    """The whole plan as ONE session on the simulated camera (one_session.selftest). Nothing is sent to any device."""
+    osn, ad = kit_adapter(plan, identity)
+    libs = osn.libraries(plan, ad)
+    good, bad = osn.selftest(plan, libs, ad)
+    if plan[0] == "check":                                         # this kit's gate: a check that does not pass stops before any write
+        keep = fx30_run.run_helper
+        bad_check = NOT_READY_TEXT if not identity else NOT_READY_TEXT.replace(b"== summary", b"identity (simulated) DIFFERS from the 6.01 update\n== summary")
+        fx30_run.run_helper = lambda data: (bad_check, "canned") if fx30_run.WHICH == "check" else keep(data)   # use() puts it in the runner
+        try:
+            s, sim, stopped = osn.simulate(plan, libs, ad)
+        finally:
+            fx30_run.run_helper = keep
+        writes = [e["name"] for e in s.events if e["kind"] == "service_out"].count("SET_FILE2")
+        (good if stopped and writes == 1 else bad).append("the read-only check %s: the session stops after it, no %s step is sent"
+                                                          % ("shows other software" if identity else "says NOT READY", "further" if identity else "write"))
+    for line in good:
+        say("PASS  one session: " + line)
+    for line in bad:
+        say("FAIL  one session: " + line)
+    if bad:
+        raise SystemExit("STOP: the one-session self-test failed. Nothing was sent to any device.")
+    say("The %d steps in ONE session on the simulated camera: every check passed. Nothing was sent to any device." % len(plan))
+
+
+def one_session_apply(what, plan, shown, applying, identity=False):
+    """Every step in ONE USB session: one wait for the camera, the read-only check first, no replug. Stops at the first step that is not
+    done; a step whose undo did not complete always stops."""
+    try:
+        ready = wait_for_drive(True)
+    except KeyboardInterrupt:
+        ready = False
+    if not ready:
+        say()
+        say("STOPPED: the camera did not show up as a USB drive. Nothing was sent.")
+        raise SystemExit(1)
+    osn, ad = kit_adapter(plan, identity)
+    libs = osn.libraries(plan, ad)
+    say()
+    say("All %d steps in ONE USB connection (no replug)%s. Each library is the pinned one; the session stops at the first step that is not"
+        % (len(plan), ", the read-only check first" if plan[0] == "check" else ""))
+    say("done. Before it, the whole plan runs on the simulated camera, and each library passes its own refusals and self-test.")
+    import platform
+    res = osn.run_live(plan, libs, ad, shown, first_clear=last_result_sha(),
+                       record={"which": "one_session", "model": fx30_run.MODEL, "what": what,
+                               "pc": {"platform": platform.platform(), "python": sys.version.split()[0]}})
+    rec = res.get("one_session") or {}
+    for n, e in enumerate(rec.get("steps", []), 1):
+        say("Step %d (%s): %s." % (n, e.get("step"), e.get("text")))
+    if rec.get("done") == len(plan):
+        return
+    n = rec.get("stopped_at")
+    say()
+    say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", res.get("one_session_stop") or "see the lines above"))
+    checked = plan[0] == "check" and rec.get("done", 0) >= 1
+    written = rec.get("done", 0) - (1 if checked else 0)          # write steps that passed
+    if plan[0] == "check" and not checked:
+        say("The read-only check did not %s (or did not finish): NOTHING WAS WRITTEN. Its lines are above."
+            % ("show the 6.01 software" if identity else "say READY"))
+        if not identity:
+            say("Start from a cold boot (battery out for 10 seconds) in %s, and run this again." % STILL)
+            say("(If an open-gate state of this kit is applied in this power-on, the check says NOT READY: put it back, or pull the battery, first.)")
+    elif written == 0:
+        say("No step of this run was %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
+    else:
+        say("Steps before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
+            % ("applied" if applying else "put back"))
+        say("If the camera does not take a second library in one session, run this again after a cold boot with --replug.")
+    ct6 = (rec.get("steps") or [{}])[-1].get("ct6") or {}
+    if ct6.get("library_sent") and ct6.get("library_on_camera_after") is not False:
+        say("This step's library may still be on the camera's service partition (a cold boot does not remove it). It is not loaded again")
+        say("  by itself, and the next run of any launcher of this kit deletes it before doing anything else.")
+    say("Please send the newest folders in camera_private.")
+    raise SystemExit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=sorted(STEPS))
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")
     ap.add_argument("--no-screen", action="store_true", help="with apply or putback: without the screen step (S16 / S17)")
-    ap.add_argument("--no-movie-session", action="store_true", help="with apply or screen: leave out the closing read-only session in movie mode")
+    ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, and the whole run as ONE simulated session; nothing is sent")
+    ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug in between "
+                                                          "(and the newest saved check_readonly must say READY first); putback always runs so")
+    ap.add_argument("--movie-check", action="store_true", help="with apply, screen or a switch: end with the read-only session in movie mode (a second connection)")
+    ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MP4 header heights (N19); the headers keep saying 3840x2160")
     ap.add_argument("--variant-b", action="store_true", help="with apply or putback: the sensor step's variant B (B5 / B6: first phase-detect row 145, read-out length 2020)")
     ap.add_argument("--57", dest="k57", action="store_true", help="with apply or putback: the 5.7K state (K5, K16, K19 / M19: a real 5760x3840 file, 300 Mbps, no B pictures). NOT RUN ON ANY FX30")
     a = ap.parse_args()
+    if a.movie_check and a.no_movie_session:
+        raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
     steps = STEPS[a.what]
     if a.k57 and (a.what not in ("apply", "putback") or a.variant_b):
         raise SystemExit("--57 goes with apply or putback, and not with --variant-b. Nothing was sent.")
@@ -302,21 +437,42 @@ def main():
         p = fx30_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    say("FX30 6.01, %s: %d steps" % (a.what, len(steps)))
+    movie = closing and a.movie_check
+    one = not a.replug and a.what != "putback"       # putback: which put back runs next depends on the camera's answer (OTHER_PUTBACK)
+    identity = a.what in INDEPENDENT
+    plan = one_session_plan(steps, applying or identity)
+    say("FX30 6.01, %s: %d steps, %s" % (a.what, len(steps), "one USB session per step, with a replug in between" if not one else
+                                          "all in ONE USB session" + (", after the read-only check in the same session" if plan[0] == "check" else "")))
+    if one and plan[0] == "check":
+        say("  0. check  %s  (library %s...)" % ("the read-only check: nothing is written unless it %s" % ("shows the 6.01 software" if identity else "says VERDICT READY"),
+                                                 fx30_run.PINS["check"][1][:16]))
     for n, k in enumerate(steps, 1):
         say("  %d. %s  %s  (library %s...)" % (n, k, fx30_run.WRITE_STEPS[k][2], fx30_run.WRITE_STEPS[k][1][:16]))
-    if closing and not a.no_movie_session:
+    if a.what == "putback" and not a.replug:
+        say("  (putback stays one USB session per step: a put back that finds another variant or state writes nothing, and the next one runs)")
+    if movie:
         say("  then one read-only session (dump) in Movie: it records the state for the report. Nothing is written in it.")
-    if a.dry_run:
-        for k in steps:
+    elif a.movie_check:
+        say("  (--movie-check goes with apply, screen or a switch: there is no closing session after %s)" % a.what)
+    if a.dry_run or a.selftest:
+        mode = "--selftest" if a.selftest else "--dry-run"
+        for k in (plan if one else list(steps) + extra):
             say()
-            say("--- %s, what the session would send:" % k)
-            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, "--dry-run"], capture_output=True, text=True, encoding="utf8", errors="replace")
-            say(r.stdout.rstrip() or r.stderr.rstrip())
+            say("--- %s, %s:" % (k, "its self-test on the simulated camera" if a.selftest else "what the session would send"))
+            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, mode], capture_output=True, text=True, encoding="utf8", errors="replace")
+            out = (r.stdout.rstrip() or r.stderr.rstrip()).splitlines()
+            say("\n".join(out[-4:] if a.selftest else out))
+            if r.returncode or (a.selftest and not any("all checks passed" in x for x in out)):
+                raise SystemExit("STOP: %s's %s failed:\n%s" % (k, mode, (r.stderr or r.stdout)[-1200:]))
+        if one:
+            say()
+            one_session_selftest(plan, identity)
         say()
-        say("Dry run only: nothing was sent to any device.")
+        say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
-    if a.what in INDEPENDENT:
+    if one:                                          # the read-only check runs first in the same connection instead of a saved one
+        pass
+    elif a.what in INDEPENDENT:
         ident = last_identity()
         if ident is None or not ident[1]:
             raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first: its identity lines must all say SAME. "
@@ -390,7 +546,9 @@ def main():
         raise SystemExit("Not %s. Nothing was sent." % FIRMWARE)
     if a.what not in READ_ONLY and input("Type YES to write to the camera's memory: ").strip() != "YES":
         raise SystemExit("Not confirmed. Nothing was sent.")
-    for n, k in enumerate(steps, 1):
+    if one:
+        one_session_apply(a.what, plan, FIRMWARE, applying, identity)
+    for n, k in enumerate(steps if not one else (), 1):
         if not wait_for_drive(n == 1):
             raise SystemExit("The camera did not show up as a USB drive. Stopped before step %d (%s)." % (n, k))
         say()
@@ -426,7 +584,7 @@ def main():
     say()
     say("All %d steps passed (%s)." % (len(steps), a.what))
     if a.what == "flash-check":
-        which, f = step_outcome()
+        which, f = step_outcome()                    # in one session the newest result is the last step's: F18's
         say("The external-flash step's sites: %s." % (f or {}).get("outcome", "not read"))
         for ln in (f or {}).get("flash_lines", []):
             if not ln.startswith("instance bytes"):
@@ -449,7 +607,7 @@ def main():
     elif a.what == "flash-putback":
         say("The external-flash step is put back. The flash ban returns at the next switch to Movie and back to a still mode (or a cold boot).")
     elif a.what == "cardspeed-check":
-        which, f = step_outcome()
+        which, f = step_outcome()                    # in one session: V18's
         say("The card-speed step's sites: %s (READY = stock, the card speed is checked; APPLIED = it is not)." % (f or {}).get("outcome", "not read"))
         for ln in (f or {}).get("flash_lines", []):
             say("  " + ln.strip())
@@ -506,7 +664,7 @@ def main():
     elif a.what == "playback-putback":
         say("The playback decoder is stock again (4096x2160).")
     if closing:
-        if a.no_movie_session:
+        if not movie:
             say(">>> BEFORE you unplug: set %s. Then unplug USB." % MOVIE)
         else:
             movie_session("dump57" if "K5" in steps else "dump")
