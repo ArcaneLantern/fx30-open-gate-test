@@ -375,6 +375,7 @@ So an NVMe drive in an adapter can record up to 100 Mbps, but not S-I and not 20
 Every stop prints a reason and "Nothing was sent" or what was sent. Please send that text. Common ones:
 
 - *the camera is in service mode but that device has no libusb driver yet*: expected on the first run. Do the Zadig step for the new device and run again.
+- *macOS did not let go of the camera's mass-storage driver*: on macOS (observed on 27.2), detaching Apple's mass-storage driver can fail even with admin rights when the kit is started outside Terminal (for example, from a GUI app or launchd). Run the kit from Terminal (such as a `.command` launcher in the `macos` folder). Nothing was sent.
 - *DeviceInfo.xml is not the file of the 6.01 update*: another firmware or model. Nothing further is sent.
 - *DIFFERS from the 6.01 update* in a check: not an FX30 on 6.01 (an FX3, FX2 or A7 IV gives this too). The apply will not start.
 - *the stored records hold neither timing variant*: the camera's mode records are not what the 6.01 software computes. Nothing was written; send the folder.
