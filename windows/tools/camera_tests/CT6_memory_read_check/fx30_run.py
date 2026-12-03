@@ -113,9 +113,24 @@ WRITE_STEPS = {
     "K20": ("libJit_fx30_K20.so", "78209dec6cd3eb7cd80234403e0c25e938319e2a71ac10f1ed63f43f746c421d", "put back the 5.7K encoder-side design ogfile57r300m1_fx30_v4 (or v3)"),
     "M19": ("libJit_fx30_M19.so", "8db9a04a51dc4a4e37ec8981fc3fe2c75506bb241678049d2d4ae69da1070646",
             "apply the 5.7K encoder-side design ogfile57r300m1_fx30_v3 (as K19, but the MP4 headers keep 3840x2160)"),
+    # E15 / D16 / D17 / E16 / E17: open-gate dead/hot-pixel fix (ddxbase_fx30_v1; offline-emulated only, NOT yet run on a physical FX30;
+    # same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 in ArcaneLantern/zve1-open-gate-test#34).
+    # Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 42 cave words into the dead-zero .text tail 0xb79f00..0xb79fa8 (D16);
+    # step 2 commits 1 single 4-byte word at 0x825bb4 (E16) so open-gate 0x820/0x880/0x890/0x8c0/0x8d0 redirects its DDX lookup to
+    # Sony's full-sensor 0x8000 BASE defect list.
+    "E15": ("libJit_fx30_E15.so", "c09cfef13aa48d6de69bf60587955c9dbdd31e8e5fe0552d657b579c71a848c7",
+            "check (read-only) ddxbase_fx30_v1: all 4 guards, 42 cave words and 1 commit word; no write"),
+    "D16": ("libJit_fx30_D16.so", "3e99858c744e50257892f38629db2378696f4ff1f153ec7bb627d48a129a85e6",
+            "apply ddxbase_fx30_v1 step 1 (cave: 42 dead-code words at 0xb79f00..0xb79fa8)"),
+    "D17": ("libJit_fx30_D17.so", "1d37b2f1c5cca9cb2d87bf949b0116746b403691fea248121cba7b8be9ea4801",
+            "put back ddxbase_fx30_v1 step 2 (zero 42 cave words at 0xb79f00..0xb79fa8)"),
+    "E16": ("libJit_fx30_E16.so", "b8bb7f265fd1763f18789c7e31f6d4b10d5156c93cf986370428611dab3df508",
+            "apply ddxbase_fx30_v1 step 2 (1 single atomic commit word at 0x825bb4)"),
+    "E17": ("libJit_fx30_E17.so", "3e10d6a5d7078ad71331cf82ee1010fca040bb01e3d726b013af6e6737f3d21d",
+            "put back ddxbase_fx30_v1 step 1 (1 single atomic commit word at 0x825bb4 back to stock)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x880", "0x890", "0x8c0", "0x8d0")
 # Libraries this kit published before and no longer runs (kit v1, 2026-11-26). With PINS they are the files a run may delete from the camera's
@@ -153,8 +168,8 @@ def write_result(data):
     text = data.decode("utf8", "replace")
     lines = text.split("\n")
     pick = lambda start: next((ln for ln in lines if ln.startswith(start)), None)
-    verdict = pick("== level 18 verdict: ")              # F18 / V18, the flash and card-speed steps' read-only checks: READY, APPLIED or NOT READY
-    outcome = (verdict[len("== level 18 verdict: "):].split(":")[0] if verdict else
+    verdict = next((ln for ln in lines if ln.startswith("== level ") and " verdict: " in ln), None)  # F18 / V18 / E15 read-only checks
+    outcome = (verdict.split(" verdict: ", 1)[1].split(":")[0] if verdict else
                "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems, notes = split_problems(lines)
@@ -438,7 +453,8 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX30: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx30/emu_fx30_write.py (and emu_fx30_flash.py); here only the session flow
-        last = ("== level 18 verdict: READY: every guard is as in the file and every site holds the stock bytes (canned)" if WHICH in ("F18", "V18")
+        last = ("== level 15 verdict: READY: all guards and sites stock (canned)" if WHICH == "E15"
+                else "== level 18 verdict: READY: every guard is as in the file and every site holds the stock bytes (canned)" if WHICH in ("F18", "V18")
                 else "DONE: every site holds the target bytes (canned)")
         text = "readcheck 1 level %s\neuid 0\n== level %s\n%s\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:], last)
         return text.encode(), "canned"

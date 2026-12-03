@@ -1,0 +1,417 @@
+{
+ "design": "ddxbase_fx30_v1",
+ "build": "fx30_601",
+ "camera": "Sony FX30 (ILME-FX30)",
+ "firmware": "6.01",
+ "repo": "ArcaneLantern/fx30-open-gate-test",
+ "sensor": "APS-C 26MP (6192x4128)",
+ "verification_status": "Offline-emulated only (ARM32 Thumb-2 cpapp-b.bin + AArch64 helper ELFs in Unicorn); NOT yet run on a physical FX30. Same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).",
+ "cpapp_base": "0x108000",
+ "cpapp_size": 17220776,
+ "cpapp_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "root_cause": "Stock 16:9 Backup DDX entries for modes 0x0820/0x0880/0x0890/0x08c0/0x08d0 store slice-local coordinates for first-stage rect_h=3356, y_off=406 (window 5952x3348). In open gate (ogsq_fx30_v2, ogsq_fx30_v2b, og57n_fx30_v1: rect_h=3976, y_off=94), load_fn (0x82512e) takes the mismatch path and interprets slice-local coordinates as full-sensor coordinates: Left is shifted up 406 rows and left 132 px (missing top/bottom open-gate bands) and Right drops out 100% because slice-local x < rect_x.",
+ "trigger": {
+  "drive_modes_open_gate": [
+   "0x0820",
+   "0x0880",
+   "0x0890",
+   "0x08c0",
+   "0x08d0"
+  ],
+  "drive_modes_masked_0x2000": [
+   "0x0820",
+   "0x0880",
+   "0x0890",
+   "0x08c0",
+   "0x08d0"
+  ],
+  "stock_rect_h_threshold": 3356,
+  "open_gate_rect_h": [
+   3976
+  ],
+  "stock_y_off": 406,
+  "open_gate_y_off": [
+   94,
+   96
+  ],
+  "base_lookup_mode": "0x8000",
+  "base_lookup_hwid2_rule": "(img5[4] & 0x60) | 0x10"
+ },
+ "ddx_symbols": {
+  "caller_sig": "0x825b5c",
+  "start_entry": "0x825b88",
+  "live_commit": "0x825bb4",
+  "resume": "0x825bba",
+  "cave": "0xb79f00",
+  "cave_bytes": 168,
+  "cave_words": 42,
+  "fn_lookup_desc": "0x825cea",
+  "fn_load_ddx": "0x82512e",
+  "fn_rect": "0x825bc2",
+  "fn_get_ctx": "0x824e46",
+  "hw_sram_writer": "0x723c8c",
+  "tbl_factory": "0x137850c",
+  "tbl_user": "0x137a5fc",
+  "enable_flag": "0x13781ec",
+  "disable_byte": "0x1605f8a",
+  "gen_byte": "0x15b13a0",
+  "sens_cfg_byte": "0x1ac5e30"
+ },
+ "steps": {
+  "check": "E15",
+  "cave_apply": "D16",
+  "cave_putback": "D17",
+  "commit_apply": "E16",
+  "commit_putback": "E17"
+ },
+ "step1_cave": {
+  "design": "ddxbase_fx30_cave_v1",
+  "description": "Write 42-word Thumb-2 cave into dead-zero .text tail 0xb79f00..0xb79fa8 (unreachable until step2_commit)",
+  "guards": [
+   {
+    "ram_address": "0xb79ef0",
+    "len": 16,
+    "bytes": "00000000000000000000000000000000"
+   },
+   {
+    "ram_address": "0xb79fa8",
+    "len": 16,
+    "bytes": "00000000000000000000000000000000"
+   }
+  ],
+  "sites": [
+   {
+    "ram_address": "0xb79f00",
+    "old": "00000000",
+    "new": "2b46d6f8",
+    "note": "cave word 0"
+   },
+   {
+    "ram_address": "0xb79f04",
+    "old": "00000000",
+    "new": "00c02cf4",
+    "note": "cave word 1"
+   },
+   {
+    "ram_address": "0xb79f08",
+    "old": "00000000",
+    "new": "005cbcf5",
+    "note": "cave word 2"
+   },
+   {
+    "ram_address": "0xb79f0c",
+    "old": "00000000",
+    "new": "026f07d0",
+    "note": "cave word 3"
+   },
+   {
+    "ram_address": "0xb79f10",
+    "old": "00000000",
+    "new": "2cf0100c",
+    "note": "cave word 4"
+   },
+   {
+    "ram_address": "0xb79f14",
+    "old": "00000000",
+    "new": "bcf5086f",
+    "note": "cave word 5"
+   },
+   {
+    "ram_address": "0xb79f18",
+    "old": "00000000",
+    "new": "02d0bcf5",
+    "note": "cave word 6"
+   },
+   {
+    "ram_address": "0xb79f1c",
+    "old": "00000000",
+    "new": "0c6f3ed1",
+    "note": "cave word 7"
+   },
+   {
+    "ram_address": "0xb79f20",
+    "old": "00000000",
+    "new": "d2f800c0",
+    "note": "cave word 8"
+   },
+   {
+    "ram_address": "0xb79f24",
+    "old": "00000000",
+    "new": "4ff6ff7e",
+    "note": "cave word 9"
+   },
+   {
+    "ram_address": "0xb79f28",
+    "old": "00000000",
+    "new": "f44538d0",
+    "note": "cave word 10"
+   },
+   {
+    "ram_address": "0xb79f2c",
+    "old": "00000000",
+    "new": "92f814c0",
+    "note": "cave word 11"
+   },
+   {
+    "ram_address": "0xb79f30",
+    "old": "00000000",
+    "new": "1cf0020f",
+    "note": "cave word 12"
+   },
+   {
+    "ram_address": "0xb79f34",
+    "old": "00000000",
+    "new": "33d1b3f8",
+    "note": "cave word 13"
+   },
+   {
+    "ram_address": "0xb79f38",
+    "old": "00000000",
+    "new": "00c040f6",
+    "note": "cave word 14"
+   },
+   {
+    "ram_address": "0xb79f3c",
+    "old": "00000000",
+    "new": "1c5ef445",
+    "note": "cave word 15"
+   },
+   {
+    "ram_address": "0xb79f40",
+    "old": "00000000",
+    "new": "2dd9b2f8",
+    "note": "cave word 16"
+   },
+   {
+    "ram_address": "0xb79f44",
+    "old": "00000000",
+    "new": "1ce0f445",
+    "note": "cave word 17"
+   },
+   {
+    "ram_address": "0xb79f48",
+    "old": "00000000",
+    "new": "29d00fb4",
+    "note": "cave word 18"
+   },
+   {
+    "ram_address": "0xb79f4c",
+    "old": "00000000",
+    "new": "8ab00020",
+    "note": "cave word 19"
+   },
+   {
+    "ram_address": "0xb79f50",
+    "old": "00000000",
+    "new": "0021cde9",
+    "note": "cave word 20"
+   },
+   {
+    "ram_address": "0xb79f54",
+    "old": "00000000",
+    "new": "0001cde9",
+    "note": "cave word 21"
+   },
+   {
+    "ram_address": "0xb79f58",
+    "old": "00000000",
+    "new": "0201cde9",
+    "note": "cave word 22"
+   },
+   {
+    "ram_address": "0xb79f5c",
+    "old": "00000000",
+    "new": "0401cde9",
+    "note": "cave word 23"
+   },
+   {
+    "ram_address": "0xb79f60",
+    "old": "00000000",
+    "new": "06014ff4",
+    "note": "cave word 24"
+   },
+   {
+    "ram_address": "0xb79f64",
+    "old": "00000000",
+    "new": "00400890",
+    "note": "cave word 25"
+   },
+   {
+    "ram_address": "0xb79f68",
+    "old": "00000000",
+    "new": "307900f0",
+    "note": "cave word 26"
+   },
+   {
+    "ram_address": "0xb79f6c",
+    "old": "00000000",
+    "new": "600040f0",
+    "note": "cave word 27"
+   },
+   {
+    "ram_address": "0xb79f70",
+    "old": "00000000",
+    "new": "10008df8",
+    "note": "cave word 28"
+   },
+   {
+    "ram_address": "0xb79f74",
+    "old": "00000000",
+    "new": "24006846",
+    "note": "cave word 29"
+   },
+   {
+    "ram_address": "0xb79f78",
+    "old": "00000000",
+    "new": "08a94a46",
+    "note": "cave word 30"
+   },
+   {
+    "ram_address": "0xb79f7c",
+    "old": "00000000",
+    "new": "abf4b5fe",
+    "note": "cave word 31"
+   },
+   {
+    "ram_address": "0xb79f80",
+    "old": "00000000",
+    "new": "9df814c0",
+    "note": "cave word 32"
+   },
+   {
+    "ram_address": "0xb79f84",
+    "old": "00000000",
+    "new": "0df1280e",
+    "note": "cave word 33"
+   },
+   {
+    "ram_address": "0xb79f88",
+    "old": "00000000",
+    "new": "9ee80f00",
+    "note": "cave word 34"
+   },
+   {
+    "ram_address": "0xb79f8c",
+    "old": "00000000",
+    "new": "1cf0020f",
+    "note": "cave word 35"
+   },
+   {
+    "ram_address": "0xb79f90",
+    "old": "00000000",
+    "new": "18bf6a46",
+    "note": "cave word 36"
+   },
+   {
+    "ram_address": "0xb79f94",
+    "old": "00000000",
+    "new": "abf4cbf8",
+    "note": "cave word 37"
+   },
+   {
+    "ram_address": "0xb79f98",
+    "old": "00000000",
+    "new": "0eb0abf4",
+    "note": "cave word 38"
+   },
+   {
+    "ram_address": "0xb79f9c",
+    "old": "00000000",
+    "new": "0ebeabf4",
+    "note": "cave word 39"
+   },
+   {
+    "ram_address": "0xb79fa0",
+    "old": "00000000",
+    "new": "c6f8abf4",
+    "note": "cave word 40"
+   },
+   {
+    "ram_address": "0xb79fa4",
+    "old": "00000000",
+    "new": "0abe00bf",
+    "note": "cave word 41"
+   }
+  ]
+ },
+ "step2_commit": {
+  "design": "ddxbase_fx30_commit_v1",
+  "description": "Single atomic 4-byte-aligned commit word at 0x825bb4 -> b.w 0xb79f00 (replaces mov r3,r5 + hi16(bl 0x82512e))",
+  "guards": [
+   {
+    "ram_address": "0x825ba4",
+    "len": 16,
+    "bytes": "0ef84046fef6bbf8fff74bf941465a46"
+   },
+   {
+    "ram_address": "0x825bb8",
+    "len": 16,
+    "bytes": "bafa0fb0bde8000ff0bdf0b503af4df8"
+   }
+  ],
+  "sites": [
+   {
+    "ram_address": "0x825bb4",
+    "old": "2b46fff7",
+    "new": "54f3a4b9",
+    "note": "COMMIT: b.w 0xb79f00"
+   }
+  ]
+ },
+ "cave_disasm": [
+  "0xb79f00: 2b46     mov      r3, r5",
+  "0xb79f02: d6f800c0 ldr.w    ip, [r6]",
+  "0xb79f06: 2cf4005c bic      ip, ip, #0x2000",
+  "0xb79f0a: bcf5026f cmp.w    ip, #0x820",
+  "0xb79f0e: 07d0     beq      #0xb79f20",
+  "0xb79f10: 2cf0100c bic      ip, ip, #0x10",
+  "0xb79f14: bcf5086f cmp.w    ip, #0x880",
+  "0xb79f18: 02d0     beq      #0xb79f20",
+  "0xb79f1a: bcf50c6f cmp.w    ip, #0x8c0",
+  "0xb79f1e: 3ed1     bne      #0xb79f9e",
+  "0xb79f20: d2f800c0 ldr.w    ip, [r2]",
+  "0xb79f24: 4ff6ff7e movw     lr, #0xffff",
+  "0xb79f28: f445     cmp      ip, lr",
+  "0xb79f2a: 38d0     beq      #0xb79f9e",
+  "0xb79f2c: 92f814c0 ldrb.w   ip, [r2, #0x14]",
+  "0xb79f30: 1cf0020f tst.w    ip, #2",
+  "0xb79f34: 33d1     bne      #0xb79f9e",
+  "0xb79f36: b3f800c0 ldrh.w   ip, [r3]",
+  "0xb79f3a: 40f61c5e movw     lr, #0xd1c",
+  "0xb79f3e: f445     cmp      ip, lr",
+  "0xb79f40: 2dd9     bls      #0xb79f9e",
+  "0xb79f42: b2f81ce0 ldrh.w   lr, [r2, #0x1c]",
+  "0xb79f46: f445     cmp      ip, lr",
+  "0xb79f48: 29d0     beq      #0xb79f9e",
+  "0xb79f4a: 0fb4     push     {r0, r1, r2, r3}",
+  "0xb79f4c: 8ab0     sub      sp, #0x28",
+  "0xb79f4e: 0020     movs     r0, #0",
+  "0xb79f50: 0021     movs     r1, #0",
+  "0xb79f52: cde90001 strd     r0, r1, [sp]",
+  "0xb79f56: cde90201 strd     r0, r1, [sp, #8]",
+  "0xb79f5a: cde90401 strd     r0, r1, [sp, #0x10]",
+  "0xb79f5e: cde90601 strd     r0, r1, [sp, #0x18]",
+  "0xb79f62: 4ff40040 mov.w    r0, #0x8000",
+  "0xb79f66: 0890     str      r0, [sp, #0x20]",
+  "0xb79f68: 3079     ldrb     r0, [r6, #4]",
+  "0xb79f6a: 00f06000 and      r0, r0, #0x60",
+  "0xb79f6e: 40f01000 orr      r0, r0, #0x10",
+  "0xb79f72: 8df82400 strb.w   r0, [sp, #0x24]",
+  "0xb79f76: 6846     mov      r0, sp",
+  "0xb79f78: 08a9     add      r1, sp, #0x20",
+  "0xb79f7a: 4a46     mov      r2, sb",
+  "0xb79f7c: abf4b5fe bl       #0x825cea",
+  "0xb79f80: 9df814c0 ldrb.w   ip, [sp, #0x14]",
+  "0xb79f84: 0df1280e add.w    lr, sp, #0x28",
+  "0xb79f88: 9ee80f00 ldm.w    lr, {r0, r1, r2, r3}",
+  "0xb79f8c: 1cf0020f tst.w    ip, #2",
+  "0xb79f90: 18bf     it       ne",
+  "0xb79f92: 6a46     movne    r2, sp",
+  "0xb79f94: abf4cbf8 bl       #0x82512e",
+  "0xb79f98: 0eb0     add      sp, #0x38",
+  "0xb79f9a: abf40ebe b.w      #0x825bba",
+  "0xb79f9e: abf4c6f8 bl       #0x82512e",
+  "0xb79fa2: abf40abe b.w      #0x825bba",
+  "0xb79fa6: 00bf     nop      "
+ ]
+}
