@@ -1,0 +1,21 @@
+--- a/windows/tools/camera_tests/CT6_memory_read_check/fx30_run.py
++++ b/windows/tools/camera_tests/CT6_memory_read_check/fx30_run.py
+@@ -51,6 +51,9 @@
+ # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_fx30/build_fx30_write.sh).
+ # They change the running camera's memory until a cold boot. They are run through fx30_apply.py, never by a launcher of the read-only kit.
+ WRITE_STEPS = {
++    # L41/L42 are standalone: run them with fx30_run.py directly; fx30_apply.py's fixed sequences do not include them.
++    "L41": ("libJit_fx30_L41.so", "3adae521e5e875d881496f76db3e49111094a14558e45517935a22dd8576a4ac", "apply 1080p oversampling (four CP instruction sites; clean stock sensor only)"),
++    "L42": ("libJit_fx30_L42.so", "4aeaab4ca0499a66df96799d9f2fbcf42c3c368e50f881eb0f9403c12a4b3651", "put back stock 1080p drive-mode selection (four CP instruction sites)"),
+     "L5": ("libJit_fx30_L5.so", "dc077b471d6b2949b84bad495f28f4e44241a1704ac1726f60f4a05b09657e1a",
+            "apply the sensor-side design ogsq_fx30_v2 (the 4K window 5952x3968 from row 94 in modes 0x820/0x880/0x890/0x8c0/0x8d0: the sensor's "
+            "seven window registers in the register matrix, 6 table spans, the two picture records and the five stored records, NTSC or PAL as "
+@@ -667,7 +670,7 @@
+     ap.add_argument("--remove-library", metavar="SHA256", help="a libJit.so left on the camera's service partition that is none of this kit's: delete it first, "
+                                                                "only if its SHA-256 is this (a library of this kit, v1 or v2, is deleted without being named)")
+     ap.add_argument("--firmware-shown")
+-    ap.add_argument("--writes-memory", action="store_true", help="needed for a write step (L5, L6, B5, B6, L16, L17, L19, L20, N19, S16, S17, P29, P30, K5, K6, K16, K17, K19, K20, M19): it changes the running camera's memory")
++    ap.add_argument("--writes-memory", action="store_true", help="needed for a write step (L5, L6, B5, B6, L16, L17, L19, L20, N19, S16, S17, P29, P30, K5, K6, K16, K17, K19, K20, M19, L41, L42): it changes the running camera's memory")
+     a = ap.parse_args()
+     if a.which in WRITE_STEPS and a.go and not (a.dry_run or a.selftest) and not a.writes_memory:
+         raise SystemExit("%s is a write step: %s. It needs --writes-memory as well. Use fx30_apply.py. Nothing was sent." % (a.which, WRITE_STEPS[a.which][2]))
