@@ -1,14 +1,15 @@
 """FX30 (ILME-FX30) firmware 6.01: apply, or put back, the open-gate state in the camera's MEMORY.
 
-  python fx30_apply.py apply    [--no-screen] [--no-meta] [--variant-b] [--dry-run]
-  python fx30_apply.py putback  [--no-screen] [--variant-b] [--dry-run]
+  python fx30_apply.py apply    [--no-screen] [--no-meta] [--variant-b] [--ddxbase] [--dry-run]
+  python fx30_apply.py putback  [--no-screen] [--variant-b] [--ddxbase] [--dry-run]
   python fx30_apply.py switch-to-b | switch-to-a  [--dry-run]         (A/B test of the sensor step, in the same power-on)
-  python fx30_apply.py apply --57 [--no-screen] [--no-meta] [--dry-run]     5.7K: a real 5760x3840 file, 300 Mbps, no B pictures (NOT RUN)
-  python fx30_apply.py putback --57 [--no-screen] [--dry-run]
+  python fx30_apply.py apply --57 [--no-screen] [--no-meta] [--ddxbase] [--dry-run]   5.7K: a real 5760x3840 file, 300 Mbps, no B pictures (NOT RUN)
+  python fx30_apply.py putback --57 [--no-screen] [--ddxbase] [--dry-run]
   python fx30_apply.py screen | screen-putback  [--dry-run]
   python fx30_apply.py playback | playback-putback  [--dry-run]      (optional, NOT RUN ON ANY CAMERA: in-camera playback)
   python fx30_apply.py flash | flash-putback | flash-check  [--dry-run]   (NOT RUN ON ANY CAMERA: an external flash with the electronic shutter)
   python fx30_apply.py cardspeed | cardspeed-putback | cardspeed-check  [--dry-run]   (NOT RUN ON ANY CAMERA: no card-speed check, e.g. V90 for S-I)
+  python fx30_apply.py ddxbase | ddxbase-putback | ddxbase-check  [--dry-run]   (OFFLINE-EMULATED ONLY, NOT YET RUN ON A PHYSICAL FX30: open-gate dead/hot-pixel fix)
   every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
 
 ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
@@ -122,11 +123,13 @@ FIRMWARE = fx30_run.FIRMWARE
 STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen": ("S16",), "screen-putback": ("S17",),
          "playback": ("P29",), "playback-putback": ("P30",), "switch-to-b": ("L6", "B5"), "switch-to-a": ("B6", "L5"),
          "flash": ("F19",), "flash-putback": ("F20",), "flash-check": ("F18",),
-         "cardspeed": ("V19",), "cardspeed-putback": ("V20",), "cardspeed-check": ("V18",)}
+         "cardspeed": ("V19",), "cardspeed-putback": ("V20",), "cardspeed-check": ("V18",),
+         "ddxbase-check": ("E15",), "ddxbase": ("E15", "D16", "E16"), "ddxbase-putback": ("E17", "D17")}
 FLASH = ("flash", "flash-putback", "flash-check")
 CARDSPEED = ("cardspeed", "cardspeed-putback", "cardspeed-check")
-INDEPENDENT = FLASH + CARDSPEED                  # steps that need only the identity lines of a saved check, not the open-gate sites stock
-READ_ONLY = ("flash-check", "cardspeed-check")
+DDXBASE = ("ddxbase", "ddxbase-putback", "ddxbase-check")
+INDEPENDENT = FLASH + CARDSPEED + DDXBASE        # steps that need only the identity lines of a saved check, not the open-gate sites stock
+READ_ONLY = ("flash-check", "cardspeed-check", "ddxbase-check")
 VARIANT_B = {"L5": "B5", "L6": "B6"}             # --variant-b: the sensor step and its put back
 K57 = {"L5": "K5", "L16": "K16", "L19": "K19", "N19": "M19", "L20": "K20", "L17": "K17", "L6": "K6"}     # --57: the 5.7K state's steps
 # putback: a put back that wrote nothing because another variant or state is in memory is followed by the others' put back, in this order
@@ -284,7 +287,7 @@ def step_outcome():
 # ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
 
 NOT_READY_TEXT = b"fx30read fx30read_v2 check for ILME-FX30 6.01; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
-ALSO_OK = {(k, o) for k in ("F18", "V18") for o in ("READY", "APPLIED")}      # the flash and card-speed steps' read-only checks
+ALSO_OK = {(k, o) for k in ("F18", "V18", "E15") for o in ("READY", "APPLIED")}      # the flash, card-speed, and ddxbase read-only checks
 
 
 def check_ready(facts):
@@ -407,6 +410,7 @@ def main():
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MP4 header heights (N19); the headers keep saying 3840x2160")
     ap.add_argument("--variant-b", action="store_true", help="with apply or putback: the sensor step's variant B (B5 / B6: first phase-detect row 145, read-out length 2020)")
     ap.add_argument("--57", dest="k57", action="store_true", help="with apply or putback: the 5.7K state (K5, K16, K19 / M19: a real 5760x3840 file, 300 Mbps, no B pictures). NOT RUN ON ANY FX30")
+    ap.add_argument("--ddxbase", action="store_true", help="with apply or putback: also apply/put back ddxbase_fx30_v1 open-gate dead/hot-pixel fix (E15/D16/E16 or E17/D17; OFFLINE-EMULATED ONLY, NOT YET RUN ON A PHYSICAL FX30)")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
@@ -425,11 +429,15 @@ def main():
         steps = tuple("N19" if k == "L19" else k for k in steps)
     if a.k57:
         steps = tuple(K57.get(k, k) for k in steps)
+    if a.ddxbase and a.what not in ("apply", "putback"):
+        raise SystemExit("--ddxbase goes with apply or putback (or run ddxbase / ddxbase-putback / ddxbase-check standalone). Nothing was sent.")
     with_screen = not a.no_screen
     if a.what in ("apply", "putback") and with_screen:
         steps = steps + STEPS["screen"] if a.what == "apply" else STEPS["screen-putback"] + steps
+    if a.ddxbase:
+        steps = steps + STEPS["ddxbase"] if a.what == "apply" else STEPS["ddxbase-putback"] + steps
     switching = a.what in ("switch-to-b", "switch-to-a")
-    applying = a.what in ("apply", "screen", "playback") or switching
+    applying = a.what in ("apply", "screen", "playback", "ddxbase") or switching
     closing = a.what in ("apply", "screen") or switching   # the closing read-only session in Movie: after the open-gate, screen or switch steps
     extra = [x for k in steps if a.what == "putback" for x in OTHER_PUTBACK.get(k, ())]
     for k in list(steps) + extra:                    # every library must be the pinned one before anything starts
@@ -489,6 +497,9 @@ def main():
     elif a.what == "cardspeed-check":
         say("This only READS the camera's memory: nothing is written.")
         say("Before you go on: a charged battery and %s." % STILL)
+    elif a.what == "ddxbase-check":
+        say("This only READS the camera's memory: nothing is written.")
+        say("Before you go on: a charged battery and %s." % STILL)
     else:
         say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if a.what in ("flash", "flash-putback"):
@@ -507,6 +518,14 @@ def main():
         say("  the camera to stock.")
         say("While it is applied the camera lets you record any movie setting on any card it accepts. A card that is too slow fills the")
         say("  camera's buffer and the camera stops the recording with its own card-write message; the clip up to that point is normally kept.")
+        say("Before you go on: a charged battery and %s." % STILL)
+    elif a.what in ("ddxbase", "ddxbase-putback"):
+        say("The open-gate dead/hot-pixel fix (ddxbase_fx30_v1) is OFFLINE-EMULATED ONLY and has NOT YET RUN ON A PHYSICAL FX30")
+        say("  (the identical DDX BASE redirect mechanism was hardware-proven on ZV-E1 2.02 in ArcaneLantern/zve1-open-gate-test#34).")
+        say("  It writes a 133-word Thumb-2 cave pair into the dead-zero .text tail of cpapp-b.bin RAM (0xb79dc0..0xb79fd4, D16) and then commits")
+        say("  2 atomic 4-byte branch words at 0x723c8c and 0x825bb4 (E16) so mismatched open-gate 0x820/0x880/0x890/0x8c0/0x8d0 movie modes use")
+        say("  Sony's full-sensor 0x8000 BASE defect table (factory + user Pixel Mapping) shifted for FX30's x_off % 4 == 2 slice alignment.")
+        say("  A cold boot (battery out for 10 seconds) returns the camera to stock.")
         say("Before you go on: a charged battery and %s." % STILL)
     elif a.what in ("playback", "playback-putback"):
         say("The playback step is NEW and has NOT RUN ON ANY CAMERA. It changes four instructions of av-cam.bin (the kernel's AV code) and one")
@@ -625,6 +644,15 @@ def main():
         say("To return to stock: cardspeed_putback, or battery out for 10 seconds.")
     elif a.what == "cardspeed-putback":
         say("The card-speed step is put back: the camera checks the card's speed again at the next card mount or movie-setting change.")
+    elif a.what == "ddxbase-check":
+        which, f = step_outcome()
+        say("ddxbase_fx30_v1 sites: %s (READY = stock, APPLIED = active, NOT READY = partial or foreign)." % (f or {}).get("outcome", "not read"))
+    elif a.what == "ddxbase":
+        say("ddxbase_fx30_v1 is applied in coprocessor RAM (OFFLINE-EMULATED ONLY; NOT YET RUN ON A PHYSICAL FX30).")
+        say("  Unplug USB, switch to Movie (or re-enter Movie if already there) so DDX reloads from the full-sensor 0x8000 BASE list.")
+        say("  To return to stock: ddxbase-putback (E17 then D17), or a cold boot (battery out for 10 seconds).")
+    elif a.what == "ddxbase-putback":
+        say("ddxbase_fx30_v1 is put back to stock (atomic commit word restored first, then cave zeroed).")
     if "K5" in steps:
         say("THE 5.7K STATE IS APPLIED (not yet run on any FX30; please report exactly what happens).")
         say("  Expected: XAVC S 4K at 24p (25p on a PAL camera) records a 5760x3840 file; on the 100M record settings at about 300 Mbps, with")

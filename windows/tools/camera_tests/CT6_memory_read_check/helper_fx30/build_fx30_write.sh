@@ -14,10 +14,22 @@
 # No L13/L14: the FX30's stock raw write buffer unit holds the 3976-row stage (modding/FX30_PORT_DMM_SIZE.md).
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"
-SEN="$H/../../../work/extracted/fx30_601/0700_part_image/dev/nflasha15/lib/libsencore.so"
+if [ -n "${FX30_LIBSENCORE:-}" ]; then
+  SEN="$FX30_LIBSENCORE"
+else
+  SEN="$H/../../../work/extracted/fx30_601/0700_part_image/dev/nflasha15/lib/libsencore.so"
+fi
+if [ -n "${ZIG_PYTHON:-}" ]; then
+  PY="$ZIG_PYTHON"
+elif [ -x "$H/../../../work/venv_zig/Scripts/python.exe" ]; then
+  PY="$H/../../../work/venv_zig/Scripts/python.exe"
+else
+  PY="python3"
+fi
 cd "$H/../helper"
-CC=(../../../work/venv_zig/Scripts/python.exe -m ziglang cc -target aarch64-linux-gnu -std=gnu11 -O1 -Wall -Wextra -Werror -fPIC -shared -nostdlib -ffreestanding
+CC=("$PY" -m ziglang cc -target aarch64-linux-gnu -std=gnu11 -O1 -Wall -Wextra -Werror -fPIC -shared -nostdlib -ffreestanding
     -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -Wl,-soname,libJit.so -Wl,--no-undefined -Wl,-z,now -g0 -s -Wl,-z,max-page-size=4096)
+if [ "${1:-}" != "--only-ddxbase" ]; then
 for L in 5 6; do
   "${CC[@]}" -DLEVEL=$L '-DSITES_H="expected_sites_ogsq_fx30_v2.h"' '-DDESIGN_LABEL="ogsq_fx30_v2"' -DIMAGER=0x13bd0d8UL -DCTRL_DRVPARAM=0x690U -DREC=0x160U \
     readcheck.c "$SEN" -o "$H/libJit_fx30_L$L.so"
@@ -52,5 +64,20 @@ done
 for L in 29 30; do
   "${CC[@]}" -DLEVEL=$L '-DAD_H="expected_ad_avdec8k_fx30_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx30_P$L.so"
 done
+fi
+# Open-gate dead/hot-pixel fix (ddxbase_fx30_v1): read-only check (E15), cave (D16/D17), single atomic commit word (E16/E17).
+"${CC[@]}" -Wno-unused-function -Wno-unused-const-variable -Wno-unused-variable -DDUMP=0 \
+  -I "$H/../helper" -I "$H" "$H/ddxbase_check.c" "$SEN" -o "$H/libJit_fx30_E15.so"
+for L in 16 17; do
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx30_cave_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx30_D$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx30_commit_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx30_E$L.so"
+done
 cd "$H"
-for N in L5 L6 B5 B6 L16 L17 L19 L20 N19 N20 S16 S17 P29 P30 K5 K6 K16 K17 K19 K20 M19; do echo "$(sha256sum libJit_fx30_$N.so | cut -d' ' -f1) $(stat -c %s libJit_fx30_$N.so) $N"; done
+hash_file() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+if [ "${1:-}" = "--only-ddxbase" ]; then
+  for N in E15 D16 D17 E16 E17; do echo "$(hash_file libJit_fx30_$N.so) $(wc -c < libJit_fx30_$N.so | tr -d ' ') $N"; done
+else
+  for N in L5 L6 B5 B6 L16 L17 L19 L20 N19 N20 S16 S17 P29 P30 K5 K6 K16 K17 K19 K20 M19 E15 D16 D17 E16 E17; do echo "$(hash_file libJit_fx30_$N.so) $(wc -c < libJit_fx30_$N.so | tr -d ' ') $N"; done
+fi

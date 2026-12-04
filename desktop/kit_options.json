@@ -34,7 +34,8 @@
  ],
  "extra": [
   "--no-screen",
-  "--no-meta"
+  "--no-meta",
+  "--ddxbase"
  ],
  "modes": [
   {
@@ -195,6 +196,27 @@
     "cardspeed-putback"
    ],
    "text": "put back only the card-speed step (the check returns at the next card mount or movie-setting change)."
+  },
+  {
+   "name": "Dead/hot-pixel fix check (read-only)",
+   "args": [
+    "ddxbase-check"
+   ],
+   "text": "READ-ONLY check (E15) for ddxbase_fx30_v1: inspects all 6 guards, 133 cave words and 2 commit words. Zero writes."
+  },
+  {
+   "name": "Dead/hot-pixel fix apply (ddxbase, offline-emulated)",
+   "args": [
+    "ddxbase"
+   ],
+   "text": "OPTIONAL (OFFLINE-EMULATED ONLY, NOT YET RUN ON A PHYSICAL FX30): ddxbase_fx30_v1 open-gate dead/hot-pixel fix (E15 check, D16 cave, E16 atomic commit). Redirects open-gate 0x820/0x880/0x890/0x8c0/0x8d0 DDX lookup to Sony's full-sensor 0x8000 BASE list."
+  },
+  {
+   "name": "Dead/hot-pixel fix putback (ddxbase)",
+   "args": [
+    "ddxbase-putback"
+   ],
+   "text": "Put ddxbase_fx30_v1 back to stock (E17 commit word restored first, then D17 cave zeroed)."
   }
  ]
 }

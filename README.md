@@ -9,6 +9,7 @@
 - **The power switch** removes the image processor's part of the patch after about ten seconds off but leaves the encoder's part: the result is a 16:9 picture in a taller file. After any power-off, pull the battery for ten seconds and apply again.
 - **Autofocus** works in the 16:9 middle; one tester found that the top and bottom strips of the 3:2 frame are not focus areas, and the grid lines cover only the 16:9 area.
 - One tester saw stuck pixels; whether they are there without the patch is not settled.
+- **New, optional, offline-emulated only (NOT yet run on a physical FX30): open-gate dead/hot-pixel fix (`ddxbase_fx30_v1`).** In open gate (`5952 × 3968` from row `94`, first-stage `rect_h = 3976`), stock 16:9 `0x0820`/`0x0880`/`0x0890`/`0x08c0`/`0x08d0` Backup defect-pixel entries (`rect_h = 3356`, `y_off = 406`) mismatch and misplace defect coordinates (Left shifted up 406 rows and left 134 px; Right drops out 100%). Because FX30 open-gate slice X origins are `134` (`33*4 + 2`) and `2782` (`695*4 + 2`), redirecting to `0x8000` BASE alone still misses by 2 pixels horizontally on the 4-pixel-granular hardware origin register. `ddxbase` (`E15` read-only check, `D16` 133-word cave pair in the dead-zero `.text` tail `0xb79dc0..0xb79fd4`, `E16` 2 atomic 4-byte commit words at `0x723c8c` and `0x825bb4`) redirects mismatched open-gate movie modes to Sony's own full-sensor `0x8000` BASE defect table (factory + user Pixel Mapping) and shifts SRAM entries by `-(x_off & 3)` while stock 16:9 modes pass through untouched. Run standalone (`ddxbase_check` / `ddxbase_apply` / `ddxbase_putback`, or `fx30_apply.py ddxbase-check` / `ddxbase` / `ddxbase-putback`) or opt in via `--ddxbase`. The identical DDX BASE redirect mechanism was hardware-proven on ZV-E1 2.02 (`ArcaneLantern/zve1-open-gate-test#34`); this FX30 6.01 port is offline-emulated only (ARM32 Thumb-2 `cpapp-b.bin` + AArch64 helper ELFs in Unicorn) and has not yet been run on a physical FX30.
 - Firmware 6.00 is refused by the check (it is a different build). A contributor runs rebuilt steps on 6.00; that is not part of this kit.
 
 **What v1 got wrong.** On three cameras (NTSC and PAL) every step applied, the camera kept working and the file was 3840 × 2560, but:
@@ -68,6 +69,9 @@ The cause, read from a tester's dump and confirmed in the firmware: the FX30 set
 | `cardspeed_check.cmd` | **New, card-speed step:** says whether the camera's card-speed check is stock or off (see "No card-speed check") | No |
 | `cardspeed_apply.cmd` | **New, not run on any camera:** turns off the card-speed check (V90 for XAVC S-I, V60 for 200 Mbps ...), e.g. for an NVMe drive in a CFexpress Type A adapter. Independent of open gate | **Yes: memory only** |
 | `cardspeed_putback.cmd` | Puts the card-speed step back | Yes: memory only |
+| `ddxbase_check.cmd` | **Optional, read-only:** checks all 6 guards, 133 cave words and 2 commit words of `ddxbase_fx30_v1` (`E15`) | No |
+| `ddxbase_apply.cmd` | **Optional, offline-emulated only (NOT yet run on a physical FX30):** open-gate dead/hot-pixel fix (`ddxbase_fx30_v1`: `E15` check, `D16` caves, `E16` atomic commit words). Can also be combined via `--ddxbase` | **Yes: memory only** |
+| `ddxbase_putback.cmd` | Puts `ddxbase_fx30_v1` back (`E17` commit words first, then `D17` caves zeroed) | Yes: memory only |
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 

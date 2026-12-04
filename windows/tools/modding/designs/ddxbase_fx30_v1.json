@@ -1,0 +1,986 @@
+{
+ "design": "ddxbase_fx30_v1",
+ "build": "fx30_601",
+ "camera": "Sony FX30 (ILME-FX30)",
+ "firmware": "6.01",
+ "repo": "ArcaneLantern/fx30-open-gate-test",
+ "sensor": "APS-C 26MP (6192x4128)",
+ "verification_status": "Offline-emulated only (ARM32 Thumb-2 cpapp-b.bin + AArch64 helper ELFs in Unicorn); NOT yet run on a physical FX30. Same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).",
+ "cpapp_base": "0x108000",
+ "cpapp_size": 17220776,
+ "cpapp_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "root_cause": "Stock 16:9 Backup DDX entries for modes 0x0820/0x0880/0x0890/0x08c0/0x08d0 store slice-local coordinates for first-stage rect_h=3356, y_off=406 (window 5952x3348). In open gate (ogsq_fx30_v2, ogsq_fx30_v2b, og57n_fx30_v1: rect_h=3976, y_off=94), fn_load (0x82512e) takes the mismatch path. Redirecting to 0x8000 BASE alone misses by 2 pixels horizontally because FX30 open-gate slice X origins are 134 (Left, 33*4+2) and 2782 (Right, 695*4+2), and fn_load truncates x_off >> 2 into the 4-pixel-granular hardware origin register [base+0x5008] while hw_sram_writer (0x723c8c) writes unshifted BASE words. Cave 1 (0xb79dc0) redirects open gate to 0x8000 BASE and Cave 2 (0xb79e68) shifts SRAM words by -(x_off & 3) inside hw_sram_writer.",
+ "trigger": {
+  "drive_modes_open_gate": [
+   "0x0820",
+   "0x0880",
+   "0x0890",
+   "0x08c0",
+   "0x08d0"
+  ],
+  "drive_modes_masked_0x2000": [
+   "0x0820",
+   "0x0880",
+   "0x0890",
+   "0x08c0",
+   "0x08d0"
+  ],
+  "stock_rect_h_threshold": 3356,
+  "open_gate_rect_h": [
+   3976
+  ],
+  "stock_y_off": 406,
+  "open_gate_y_off": [
+   94,
+   96
+  ],
+  "base_lookup_mode": "0x8000",
+  "base_lookup_hwid2_rule": "(img5[4] & 0x60) | 0x10"
+ },
+ "ddx_symbols": {
+  "caller_sig": "0x825b5c",
+  "start_entry": "0x825b88",
+  "live_commit": "0x825bb4",
+  "resume": "0x825bba",
+  "cave": "0xb79dc0",
+  "cave_bytes": 532,
+  "cave_words": 133,
+  "fn_lookup_desc": "0x825cea",
+  "fn_load_ddx": "0x82512e",
+  "fn_rect": "0x825bc2",
+  "fn_get_ctx": "0x824e46",
+  "hw_sram_writer": "0x723c8c",
+  "tbl_factory": "0x137850c",
+  "tbl_user": "0x137a5fc",
+  "enable_flag": "0x13781ec",
+  "disable_byte": "0x1605f8a",
+  "gen_byte": "0x15b13a0",
+  "sens_cfg_byte": "0x1ac5e30",
+  "cave1_redirect": "0xb79dc0",
+  "cave1_bytes": 168,
+  "cave1_words": 42,
+  "cave2_shift": "0xb79e68",
+  "cave2_bytes": 364,
+  "cave2_words": 91,
+  "live_commit_hw": "0x723c8c"
+ },
+ "steps": {
+  "check": "E15",
+  "cave_apply": "D16",
+  "cave_putback": "D17",
+  "commit_apply": "E16",
+  "commit_putback": "E17"
+ },
+ "step1_cave": {
+  "design": "ddxbase_fx30_cave_v1",
+  "description": "Write 133-word Thumb-2 caves into dead-zero .text tail 0xb79dc0..0xb79fd4 (unreachable until step2_commit)",
+  "guards": [
+   {
+    "ram_address": "0xb79db0",
+    "len": 16,
+    "bytes": "00000000000000000000000000000000"
+   },
+   {
+    "ram_address": "0xb79fd4",
+    "len": 16,
+    "bytes": "00000000000000000000000000000000"
+   }
+  ],
+  "sites": [
+   {
+    "ram_address": "0xb79dc0",
+    "old": "00000000",
+    "new": "2b46d6f8",
+    "what": "BASE redirect cave word 0"
+   },
+   {
+    "ram_address": "0xb79dc4",
+    "old": "00000000",
+    "new": "00c02cf4",
+    "what": "BASE redirect cave word 1"
+   },
+   {
+    "ram_address": "0xb79dc8",
+    "old": "00000000",
+    "new": "005cbcf5",
+    "what": "BASE redirect cave word 2"
+   },
+   {
+    "ram_address": "0xb79dcc",
+    "old": "00000000",
+    "new": "026f07d0",
+    "what": "BASE redirect cave word 3"
+   },
+   {
+    "ram_address": "0xb79dd0",
+    "old": "00000000",
+    "new": "2cf0100c",
+    "what": "BASE redirect cave word 4"
+   },
+   {
+    "ram_address": "0xb79dd4",
+    "old": "00000000",
+    "new": "bcf5086f",
+    "what": "BASE redirect cave word 5"
+   },
+   {
+    "ram_address": "0xb79dd8",
+    "old": "00000000",
+    "new": "02d0bcf5",
+    "what": "BASE redirect cave word 6"
+   },
+   {
+    "ram_address": "0xb79ddc",
+    "old": "00000000",
+    "new": "0c6f3ed1",
+    "what": "BASE redirect cave word 7"
+   },
+   {
+    "ram_address": "0xb79de0",
+    "old": "00000000",
+    "new": "d2f800c0",
+    "what": "BASE redirect cave word 8"
+   },
+   {
+    "ram_address": "0xb79de4",
+    "old": "00000000",
+    "new": "4ff6ff7e",
+    "what": "BASE redirect cave word 9"
+   },
+   {
+    "ram_address": "0xb79de8",
+    "old": "00000000",
+    "new": "f44538d0",
+    "what": "BASE redirect cave word 10"
+   },
+   {
+    "ram_address": "0xb79dec",
+    "old": "00000000",
+    "new": "92f814c0",
+    "what": "BASE redirect cave word 11"
+   },
+   {
+    "ram_address": "0xb79df0",
+    "old": "00000000",
+    "new": "1cf0020f",
+    "what": "BASE redirect cave word 12"
+   },
+   {
+    "ram_address": "0xb79df4",
+    "old": "00000000",
+    "new": "33d1b3f8",
+    "what": "BASE redirect cave word 13"
+   },
+   {
+    "ram_address": "0xb79df8",
+    "old": "00000000",
+    "new": "00c040f6",
+    "what": "BASE redirect cave word 14"
+   },
+   {
+    "ram_address": "0xb79dfc",
+    "old": "00000000",
+    "new": "1c5ef445",
+    "what": "BASE redirect cave word 15"
+   },
+   {
+    "ram_address": "0xb79e00",
+    "old": "00000000",
+    "new": "2dd9b2f8",
+    "what": "BASE redirect cave word 16"
+   },
+   {
+    "ram_address": "0xb79e04",
+    "old": "00000000",
+    "new": "1ce0f445",
+    "what": "BASE redirect cave word 17"
+   },
+   {
+    "ram_address": "0xb79e08",
+    "old": "00000000",
+    "new": "29d00fb4",
+    "what": "BASE redirect cave word 18"
+   },
+   {
+    "ram_address": "0xb79e0c",
+    "old": "00000000",
+    "new": "8ab00020",
+    "what": "BASE redirect cave word 19"
+   },
+   {
+    "ram_address": "0xb79e10",
+    "old": "00000000",
+    "new": "0021cde9",
+    "what": "BASE redirect cave word 20"
+   },
+   {
+    "ram_address": "0xb79e14",
+    "old": "00000000",
+    "new": "0001cde9",
+    "what": "BASE redirect cave word 21"
+   },
+   {
+    "ram_address": "0xb79e18",
+    "old": "00000000",
+    "new": "0201cde9",
+    "what": "BASE redirect cave word 22"
+   },
+   {
+    "ram_address": "0xb79e1c",
+    "old": "00000000",
+    "new": "0401cde9",
+    "what": "BASE redirect cave word 23"
+   },
+   {
+    "ram_address": "0xb79e20",
+    "old": "00000000",
+    "new": "06014ff4",
+    "what": "BASE redirect cave word 24"
+   },
+   {
+    "ram_address": "0xb79e24",
+    "old": "00000000",
+    "new": "00400890",
+    "what": "BASE redirect cave word 25"
+   },
+   {
+    "ram_address": "0xb79e28",
+    "old": "00000000",
+    "new": "307900f0",
+    "what": "BASE redirect cave word 26"
+   },
+   {
+    "ram_address": "0xb79e2c",
+    "old": "00000000",
+    "new": "600040f0",
+    "what": "BASE redirect cave word 27"
+   },
+   {
+    "ram_address": "0xb79e30",
+    "old": "00000000",
+    "new": "10008df8",
+    "what": "BASE redirect cave word 28"
+   },
+   {
+    "ram_address": "0xb79e34",
+    "old": "00000000",
+    "new": "24006846",
+    "what": "BASE redirect cave word 29"
+   },
+   {
+    "ram_address": "0xb79e38",
+    "old": "00000000",
+    "new": "08a94a46",
+    "what": "BASE redirect cave word 30"
+   },
+   {
+    "ram_address": "0xb79e3c",
+    "old": "00000000",
+    "new": "abf455ff",
+    "what": "BASE redirect cave word 31"
+   },
+   {
+    "ram_address": "0xb79e40",
+    "old": "00000000",
+    "new": "9df814c0",
+    "what": "BASE redirect cave word 32"
+   },
+   {
+    "ram_address": "0xb79e44",
+    "old": "00000000",
+    "new": "0df1280e",
+    "what": "BASE redirect cave word 33"
+   },
+   {
+    "ram_address": "0xb79e48",
+    "old": "00000000",
+    "new": "9ee80f00",
+    "what": "BASE redirect cave word 34"
+   },
+   {
+    "ram_address": "0xb79e4c",
+    "old": "00000000",
+    "new": "1cf0020f",
+    "what": "BASE redirect cave word 35"
+   },
+   {
+    "ram_address": "0xb79e50",
+    "old": "00000000",
+    "new": "18bf6a46",
+    "what": "BASE redirect cave word 36"
+   },
+   {
+    "ram_address": "0xb79e54",
+    "old": "00000000",
+    "new": "abf46bf9",
+    "what": "BASE redirect cave word 37"
+   },
+   {
+    "ram_address": "0xb79e58",
+    "old": "00000000",
+    "new": "0eb0abf4",
+    "what": "BASE redirect cave word 38"
+   },
+   {
+    "ram_address": "0xb79e5c",
+    "old": "00000000",
+    "new": "aebeabf4",
+    "what": "BASE redirect cave word 39"
+   },
+   {
+    "ram_address": "0xb79e60",
+    "old": "00000000",
+    "new": "66f9abf4",
+    "what": "BASE redirect cave word 40"
+   },
+   {
+    "ram_address": "0xb79e64",
+    "old": "00000000",
+    "new": "aabe00bf",
+    "what": "BASE redirect cave word 41"
+   },
+   {
+    "ram_address": "0xb79e68",
+    "old": "00000000",
+    "new": "f0b503af",
+    "what": "sub-quad shift cave word 42"
+   },
+   {
+    "ram_address": "0xb79e6c",
+    "old": "00000000",
+    "new": "002b00f0",
+    "what": "sub-quad shift cave word 43"
+   },
+   {
+    "ram_address": "0xb79e70",
+    "old": "00000000",
+    "new": "af80a1eb",
+    "what": "sub-quad shift cave word 44"
+   },
+   {
+    "ram_address": "0xb79e74",
+    "old": "00000000",
+    "new": "060c3cf0",
+    "what": "sub-quad shift cave word 45"
+   },
+   {
+    "ram_address": "0xb79e78",
+    "old": "00000000",
+    "new": "040c40f0",
+    "what": "sub-quad shift cave word 46"
+   },
+   {
+    "ram_address": "0xb79e7c",
+    "old": "00000000",
+    "new": "a980d6f8",
+    "what": "sub-quad shift cave word 47"
+   },
+   {
+    "ram_address": "0xb79e80",
+    "old": "00000000",
+    "new": "10c0d7f8",
+    "what": "sub-quad shift cave word 48"
+   },
+   {
+    "ram_address": "0xb79e84",
+    "old": "00000000",
+    "new": "10e0beeb",
+    "what": "sub-quad shift cave word 49"
+   },
+   {
+    "ram_address": "0xb79e88",
+    "old": "00000000",
+    "new": "9c0f40f0",
+    "what": "sub-quad shift cave word 50"
+   },
+   {
+    "ram_address": "0xb79e8c",
+    "old": "00000000",
+    "new": "a1801cf0",
+    "what": "sub-quad shift cave word 51"
+   },
+   {
+    "ram_address": "0xb79e90",
+    "old": "00000000",
+    "new": "030c00f0",
+    "what": "sub-quad shift cave word 52"
+   },
+   {
+    "ram_address": "0xb79e94",
+    "old": "00000000",
+    "new": "9d802de9",
+    "what": "sub-quad shift cave word 53"
+   },
+   {
+    "ram_address": "0xb79e98",
+    "old": "00000000",
+    "new": "000f4668",
+    "what": "sub-quad shift cave word 54"
+   },
+   {
+    "ram_address": "0xb79e9c",
+    "old": "00000000",
+    "new": "00250024",
+    "what": "sub-quad shift cave word 55"
+   },
+   {
+    "ram_address": "0xb79ea0",
+    "old": "00000000",
+    "new": "cff25135",
+    "what": "sub-quad shift cave word 56"
+   },
+   {
+    "ram_address": "0xb79ea4",
+    "old": "00000000",
+    "new": "ae4205f5",
+    "what": "sub-quad shift cave word 57"
+   },
+   {
+    "ram_address": "0xb79ea8",
+    "old": "00000000",
+    "new": "e00508bf",
+    "what": "sub-quad shift cave word 58"
+   },
+   {
+    "ram_address": "0xb79eac",
+    "old": "00000000",
+    "new": "0124ae42",
+    "what": "sub-quad shift cave word 59"
+   },
+   {
+    "ram_address": "0xb79eb0",
+    "old": "00000000",
+    "new": "08bf0224",
+    "what": "sub-quad shift cave word 60"
+   },
+   {
+    "ram_address": "0xb79eb4",
+    "old": "00000000",
+    "new": "46f23c56",
+    "what": "sub-quad shift cave word 61"
+   },
+   {
+    "ram_address": "0xb79eb8",
+    "old": "00000000",
+    "new": "c0f2c706",
+    "what": "sub-quad shift cave word 62"
+   },
+   {
+    "ram_address": "0xb79ebc",
+    "old": "00000000",
+    "new": "04eb4404",
+    "what": "sub-quad shift cave word 63"
+   },
+   {
+    "ram_address": "0xb79ec0",
+    "old": "00000000",
+    "new": "06eb8404",
+    "what": "sub-quad shift cave word 64"
+   },
+   {
+    "ram_address": "0xb79ec4",
+    "old": "00000000",
+    "new": "25686368",
+    "what": "sub-quad shift cave word 65"
+   },
+   {
+    "ram_address": "0xb79ec8",
+    "old": "00000000",
+    "new": "a468d7f8",
+    "what": "sub-quad shift cave word 66"
+   },
+   {
+    "ram_address": "0xb79ecc",
+    "old": "00000000",
+    "new": "14904c44",
+    "what": "sub-quad shift cave word 67"
+   },
+   {
+    "ram_address": "0xb79ed0",
+    "old": "00000000",
+    "new": "0c6005eb",
+    "what": "sub-quad shift cave word 68"
+   },
+   {
+    "ram_address": "0xb79ed4",
+    "old": "00000000",
+    "new": "0901b3eb",
+    "what": "sub-quad shift cave word 69"
+   },
+   {
+    "ram_address": "0xb79ed8",
+    "old": "00000000",
+    "new": "090338bf",
+    "what": "sub-quad shift cave word 70"
+   },
+   {
+    "ram_address": "0xb79edc",
+    "old": "00000000",
+    "new": "0023bd68",
+    "what": "sub-quad shift cave word 71"
+   },
+   {
+    "ram_address": "0xb79ee0",
+    "old": "00000000",
+    "new": "fc683e69",
+    "what": "sub-quad shift cave word 72"
+   },
+   {
+    "ram_address": "0xb79ee4",
+    "old": "00000000",
+    "new": "06eb1547",
+    "what": "sub-quad shift cave word 73"
+   },
+   {
+    "ram_address": "0xb79ee8",
+    "old": "00000000",
+    "new": "14fa85f5",
+    "what": "sub-quad shift cave word 74"
+   },
+   {
+    "ram_address": "0xb79eec",
+    "old": "00000000",
+    "new": "e146ccf1",
+    "what": "sub-quad shift cave word 75"
+   },
+   {
+    "ram_address": "0xb79ef0",
+    "old": "00000000",
+    "new": "040a0020",
+    "what": "sub-quad shift cave word 76"
+   },
+   {
+    "ram_address": "0xb79ef4",
+    "old": "00000000",
+    "new": "4ff00008",
+    "what": "sub-quad shift cave word 77"
+   },
+   {
+    "ram_address": "0xb79ef8",
+    "old": "00000000",
+    "new": "52f804bb",
+    "what": "sub-quad shift cave word 78"
+   },
+   {
+    "ram_address": "0xb79efc",
+    "old": "00000000",
+    "new": "cbf30d4c",
+    "what": "sub-quad shift cave word 79"
+   },
+   {
+    "ram_address": "0xb79f00",
+    "old": "00000000",
+    "new": "ac4550d8",
+    "what": "sub-quad shift cave word 80"
+   },
+   {
+    "ram_address": "0xb79f04",
+    "old": "00000000",
+    "new": "a445f7d3",
+    "what": "sub-quad shift cave word 81"
+   },
+   {
+    "ram_address": "0xb79f08",
+    "old": "00000000",
+    "new": "0bf00f0c",
+    "what": "sub-quad shift cave word 82"
+   },
+   {
+    "ram_address": "0xb79f0c",
+    "old": "00000000",
+    "new": "0cfa0afc",
+    "what": "sub-quad shift cave word 83"
+   },
+   {
+    "ram_address": "0xb79f10",
+    "old": "00000000",
+    "new": "1cf00f0c",
+    "what": "sub-quad shift cave word 84"
+   },
+   {
+    "ram_address": "0xb79f14",
+    "old": "00000000",
+    "new": "20d0cbf3",
+    "what": "sub-quad shift cave word 85"
+   },
+   {
+    "ram_address": "0xb79f18",
+    "old": "00000000",
+    "new": "0b1eaef1",
+    "what": "sub-quad shift cave word 86"
+   },
+   {
+    "ram_address": "0xb79f1c",
+    "old": "00000000",
+    "new": "010eb645",
+    "what": "sub-quad shift cave word 87"
+   },
+   {
+    "ram_address": "0xb79f20",
+    "old": "00000000",
+    "new": "1ad3be45",
+    "what": "sub-quad shift cave word 88"
+   },
+   {
+    "ram_address": "0xb79f24",
+    "old": "00000000",
+    "new": "18d24fea",
+    "what": "sub-quad shift cave word 89"
+   },
+   {
+    "ram_address": "0xb79f28",
+    "old": "00000000",
+    "new": "0e1e4cea",
+    "what": "sub-quad shift cave word 90"
+   },
+   {
+    "ram_address": "0xb79f2c",
+    "old": "00000000",
+    "new": "0e0c4fea",
+    "what": "sub-quad shift cave word 91"
+   },
+   {
+    "ram_address": "0xb79f30",
+    "old": "00000000",
+    "new": "1b4e6ef3",
+    "what": "sub-quad shift cave word 92"
+   },
+   {
+    "ram_address": "0xb79f34",
+    "old": "00000000",
+    "new": "1d4cb8f1",
+    "what": "sub-quad shift cave word 93"
+   },
+   {
+    "ram_address": "0xb79f38",
+    "old": "00000000",
+    "new": "000f0cd0",
+    "what": "sub-quad shift cave word 94"
+   },
+   {
+    "ram_address": "0xb79f3c",
+    "old": "00000000",
+    "new": "88ea0c0e",
+    "what": "sub-quad shift cave word 95"
+   },
+   {
+    "ram_address": "0xb79f40",
+    "old": "00000000",
+    "new": "5fea1e1e",
+    "what": "sub-quad shift cave word 96"
+   },
+   {
+    "ram_address": "0xb79f44",
+    "old": "00000000",
+    "new": "02d148ea",
+    "what": "sub-quad shift cave word 97"
+   },
+   {
+    "ram_address": "0xb79f48",
+    "old": "00000000",
+    "new": "0c0805e0",
+    "what": "sub-quad shift cave word 98"
+   },
+   {
+    "ram_address": "0xb79f4c",
+    "old": "00000000",
+    "new": "984202d2",
+    "what": "sub-quad shift cave word 99"
+   },
+   {
+    "ram_address": "0xb79f50",
+    "old": "00000000",
+    "new": "41f8048b",
+    "what": "sub-quad shift cave word 100"
+   },
+   {
+    "ram_address": "0xb79f54",
+    "old": "00000000",
+    "new": "0430e046",
+    "what": "sub-quad shift cave word 101"
+   },
+   {
+    "ram_address": "0xb79f58",
+    "old": "00000000",
+    "new": "0bf00f0c",
+    "what": "sub-quad shift cave word 102"
+   },
+   {
+    "ram_address": "0xb79f5c",
+    "old": "00000000",
+    "new": "2cfa09fc",
+    "what": "sub-quad shift cave word 103"
+   },
+   {
+    "ram_address": "0xb79f60",
+    "old": "00000000",
+    "new": "1cf00f0c",
+    "what": "sub-quad shift cave word 104"
+   },
+   {
+    "ram_address": "0xb79f64",
+    "old": "00000000",
+    "new": "c8d0cbf3",
+    "what": "sub-quad shift cave word 105"
+   },
+   {
+    "ram_address": "0xb79f68",
+    "old": "00000000",
+    "new": "0b1eb645",
+    "what": "sub-quad shift cave word 106"
+   },
+   {
+    "ram_address": "0xb79f6c",
+    "old": "00000000",
+    "new": "c4d3be45",
+    "what": "sub-quad shift cave word 107"
+   },
+   {
+    "ram_address": "0xb79f70",
+    "old": "00000000",
+    "new": "c2d25fea",
+    "what": "sub-quad shift cave word 108"
+   },
+   {
+    "ram_address": "0xb79f74",
+    "old": "00000000",
+    "new": "0e1e4cea",
+    "what": "sub-quad shift cave word 109"
+   },
+   {
+    "ram_address": "0xb79f78",
+    "old": "00000000",
+    "new": "0e0c4fea",
+    "what": "sub-quad shift cave word 110"
+   },
+   {
+    "ram_address": "0xb79f7c",
+    "old": "00000000",
+    "new": "1b4e6ef3",
+    "what": "sub-quad shift cave word 111"
+   },
+   {
+    "ram_address": "0xb79f80",
+    "old": "00000000",
+    "new": "1d4cb8f1",
+    "what": "sub-quad shift cave word 112"
+   },
+   {
+    "ram_address": "0xb79f84",
+    "old": "00000000",
+    "new": "000f0cd0",
+    "what": "sub-quad shift cave word 113"
+   },
+   {
+    "ram_address": "0xb79f88",
+    "old": "00000000",
+    "new": "88ea0c0e",
+    "what": "sub-quad shift cave word 114"
+   },
+   {
+    "ram_address": "0xb79f8c",
+    "old": "00000000",
+    "new": "5fea1e1e",
+    "what": "sub-quad shift cave word 115"
+   },
+   {
+    "ram_address": "0xb79f90",
+    "old": "00000000",
+    "new": "02d148ea",
+    "what": "sub-quad shift cave word 116"
+   },
+   {
+    "ram_address": "0xb79f94",
+    "old": "00000000",
+    "new": "0c08afe7",
+    "what": "sub-quad shift cave word 117"
+   },
+   {
+    "ram_address": "0xb79f98",
+    "old": "00000000",
+    "new": "984202d2",
+    "what": "sub-quad shift cave word 118"
+   },
+   {
+    "ram_address": "0xb79f9c",
+    "old": "00000000",
+    "new": "41f8048b",
+    "what": "sub-quad shift cave word 119"
+   },
+   {
+    "ram_address": "0xb79fa0",
+    "old": "00000000",
+    "new": "0430e046",
+    "what": "sub-quad shift cave word 120"
+   },
+   {
+    "ram_address": "0xb79fa4",
+    "old": "00000000",
+    "new": "a8e7b8f1",
+    "what": "sub-quad shift cave word 121"
+   },
+   {
+    "ram_address": "0xb79fa8",
+    "old": "00000000",
+    "new": "000f04d0",
+    "what": "sub-quad shift cave word 122"
+   },
+   {
+    "ram_address": "0xb79fac",
+    "old": "00000000",
+    "new": "984202d2",
+    "what": "sub-quad shift cave word 123"
+   },
+   {
+    "ram_address": "0xb79fb0",
+    "old": "00000000",
+    "new": "41f8048b",
+    "what": "sub-quad shift cave word 124"
+   },
+   {
+    "ram_address": "0xb79fb4",
+    "old": "00000000",
+    "new": "043010f0",
+    "what": "sub-quad shift cave word 125"
+   },
+   {
+    "ram_address": "0xb79fb8",
+    "old": "00000000",
+    "new": "040f06d0",
+    "what": "sub-quad shift cave word 126"
+   },
+   {
+    "ram_address": "0xb79fbc",
+    "old": "00000000",
+    "new": "984204d2",
+    "what": "sub-quad shift cave word 127"
+   },
+   {
+    "ram_address": "0xb79fc0",
+    "old": "00000000",
+    "new": "4ff0ff3c",
+    "what": "sub-quad shift cave word 128"
+   },
+   {
+    "ram_address": "0xb79fc4",
+    "old": "00000000",
+    "new": "41f804cb",
+    "what": "sub-quad shift cave word 129"
+   },
+   {
+    "ram_address": "0xb79fc8",
+    "old": "00000000",
+    "new": "0430bde8",
+    "what": "sub-quad shift cave word 130"
+   },
+   {
+    "ram_address": "0xb79fcc",
+    "old": "00000000",
+    "new": "000ff0bd",
+    "what": "sub-quad shift cave word 131"
+   },
+   {
+    "ram_address": "0xb79fd0",
+    "old": "00000000",
+    "new": "a9f75eb6",
+    "what": "sub-quad shift cave word 132"
+   }
+  ]
+ },
+ "step2_commit": {
+  "design": "ddxbase_fx30_commit_v1",
+  "description": "Commit atomic 4-byte branch words at 0x723c8c (sub-quad shifter) and 0x825bb4 (BASE redirect)",
+  "guards": [
+   {
+    "ram_address": "0x723c7c",
+    "len": 16,
+    "bytes": "406850f80c2061f3114240f80c2080bd"
+   },
+   {
+    "ram_address": "0x723c90",
+    "len": 16,
+    "bytes": "2de9000b4668002500200024cff25135"
+   },
+   {
+    "ram_address": "0x825ba4",
+    "len": 16,
+    "bytes": "0ef84046fef6bbf8fff74bf941465a46"
+   },
+   {
+    "ram_address": "0x825bb8",
+    "len": 16,
+    "bytes": "bafa0fb0bde8000ff0bdf0b503af4df8"
+   }
+  ],
+  "sites": [
+   {
+    "ram_address": "0x723c8c",
+    "old": "f0b503af",
+    "new": "56f0ecb0",
+    "what": "COMMIT 1: b.w 0xb79e68 (sub-quad x_off shifter in hw_sram_writer)"
+   },
+   {
+    "ram_address": "0x825bb4",
+    "old": "2b46fff7",
+    "new": "54f304b9",
+    "what": "COMMIT 2: b.w 0xb79dc0 (BASE defect redirect)"
+   }
+  ]
+ },
+ "cave_disasm": [
+  "0xb79f00: 2b46     mov      r3, r5",
+  "0xb79f02: d6f800c0 ldr.w    ip, [r6]",
+  "0xb79f06: 2cf4005c bic      ip, ip, #0x2000",
+  "0xb79f0a: bcf5026f cmp.w    ip, #0x820",
+  "0xb79f0e: 07d0     beq      #0xb79f20",
+  "0xb79f10: 2cf0100c bic      ip, ip, #0x10",
+  "0xb79f14: bcf5086f cmp.w    ip, #0x880",
+  "0xb79f18: 02d0     beq      #0xb79f20",
+  "0xb79f1a: bcf50c6f cmp.w    ip, #0x8c0",
+  "0xb79f1e: 3ed1     bne      #0xb79f9e",
+  "0xb79f20: d2f800c0 ldr.w    ip, [r2]",
+  "0xb79f24: 4ff6ff7e movw     lr, #0xffff",
+  "0xb79f28: f445     cmp      ip, lr",
+  "0xb79f2a: 38d0     beq      #0xb79f9e",
+  "0xb79f2c: 92f814c0 ldrb.w   ip, [r2, #0x14]",
+  "0xb79f30: 1cf0020f tst.w    ip, #2",
+  "0xb79f34: 33d1     bne      #0xb79f9e",
+  "0xb79f36: b3f800c0 ldrh.w   ip, [r3]",
+  "0xb79f3a: 40f61c5e movw     lr, #0xd1c",
+  "0xb79f3e: f445     cmp      ip, lr",
+  "0xb79f40: 2dd9     bls      #0xb79f9e",
+  "0xb79f42: b2f81ce0 ldrh.w   lr, [r2, #0x1c]",
+  "0xb79f46: f445     cmp      ip, lr",
+  "0xb79f48: 29d0     beq      #0xb79f9e",
+  "0xb79f4a: 0fb4     push     {r0, r1, r2, r3}",
+  "0xb79f4c: 8ab0     sub      sp, #0x28",
+  "0xb79f4e: 0020     movs     r0, #0",
+  "0xb79f50: 0021     movs     r1, #0",
+  "0xb79f52: cde90001 strd     r0, r1, [sp]",
+  "0xb79f56: cde90201 strd     r0, r1, [sp, #8]",
+  "0xb79f5a: cde90401 strd     r0, r1, [sp, #0x10]",
+  "0xb79f5e: cde90601 strd     r0, r1, [sp, #0x18]",
+  "0xb79f62: 4ff40040 mov.w    r0, #0x8000",
+  "0xb79f66: 0890     str      r0, [sp, #0x20]",
+  "0xb79f68: 3079     ldrb     r0, [r6, #4]",
+  "0xb79f6a: 00f06000 and      r0, r0, #0x60",
+  "0xb79f6e: 40f01000 orr      r0, r0, #0x10",
+  "0xb79f72: 8df82400 strb.w   r0, [sp, #0x24]",
+  "0xb79f76: 6846     mov      r0, sp",
+  "0xb79f78: 08a9     add      r1, sp, #0x20",
+  "0xb79f7a: 4a46     mov      r2, sb",
+  "0xb79f7c: abf4b5fe bl       #0x825cea",
+  "0xb79f80: 9df814c0 ldrb.w   ip, [sp, #0x14]",
+  "0xb79f84: 0df1280e add.w    lr, sp, #0x28",
+  "0xb79f88: 9ee80f00 ldm.w    lr, {r0, r1, r2, r3}",
+  "0xb79f8c: 1cf0020f tst.w    ip, #2",
+  "0xb79f90: 18bf     it       ne",
+  "0xb79f92: 6a46     movne    r2, sp",
+  "0xb79f94: abf4cbf8 bl       #0x82512e",
+  "0xb79f98: 0eb0     add      sp, #0x38",
+  "0xb79f9a: abf40ebe b.w      #0x825bba",
+  "0xb79f9e: abf4c6f8 bl       #0x82512e",
+  "0xb79fa2: abf40abe b.w      #0x825bba",
+  "0xb79fa6: 00bf     nop      "
+ ]
+}
