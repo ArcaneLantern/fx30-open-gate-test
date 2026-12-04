@@ -59,7 +59,7 @@ FX30_STOCK_H = 3356
 FX30_OG_H = 3976
 FX30_STOCK_Y = 406
 FX30_OG_Y = 94
-FX30_SLICES = {1: (132, 3016), 2: (3092, 3016)}
+FX30_SLICES = {1: (134, 3304), 2: (2782, 3328)}
 
 FX30_THUMB_STUBS = {
     0x58C9A8: "twai_flg",
@@ -78,18 +78,21 @@ FX30_THUMB_STUBS = {
     0xA91E6C: "printf",
 }
 FX30_FACTORY_PIXELS = [
-    (600, 140),     # top open-gate band, Left
-    (4800, 180),    # top open-gate band, Right
-    (1200, 2000),   # center, Left
-    (3120, 2000),   # center, L/R overlap
+    (600, 140),     # top open-gate band, Left (x % 4 == 0)
+    (601, 142),     # Left (x % 4 == 1)
+    (602, 144),     # Left (x % 4 == 2)
+    (603, 146),     # Left (x % 4 == 3)
+    (4801, 180),    # top open-gate band, Right
+    (1202, 2000),   # center, Left
+    (3123, 2000),   # center, L/R overlap
     (4600, 2000),   # center, Right
-    (800, 3920),    # bottom open-gate band, Left
-    (5400, 3960),   # bottom open-gate band, Right
+    (803, 3920),    # bottom open-gate band, Left
+    (5402, 3960),   # bottom open-gate band, Right
 ]
 FX30_USER_PIXELS = [
-    (900, 240),     # top open-gate band, Left (user Pixel Mapping)
-    (1600, 2400),   # center, Left (user)
-    (4400, 2400),   # center, Right (user)
+    (901, 240),     # top open-gate band, Left (user Pixel Mapping)
+    (1602, 2400),   # center, Left (user)
+    (4403, 2400),   # center, Right (user)
     (5200, 4000),   # bottom open-gate band, Right (user)
 ]
 
@@ -317,14 +320,24 @@ def _pack_ddx_list(pixels):
     return struct.pack("<%dI" % len(words), *words)
 
 
-def _unpack_ddx_sram(raw, x_off=0, y_off=0):
+def _unpack_ddx_sram(raw, x_off=0, y_off=0, check_order=False):
     pts = []
+    prev_key = None
+    seen_pad = False
     for i in range(0, len(raw), 4):
         w = struct.unpack_from("<I", raw, i)[0]
         if w == 0 or w == 0x3FFEFFE0:
             break
+        if w == 0xFFFFFFFF:
+            seen_pad = True
+            continue
+        assert not seen_pad, f"data word after 0xffffffff pad: {w:#x}"
         y = (w >> 16) & 0x3FFF
         x4 = (w >> 4) & 0xFFF
+        if check_order:
+            key = (y, x4)
+            assert prev_key is None or key > prev_key, f"non-monotonic SRAM key {key} after {prev_key}"
+            prev_key = key
         for b in range(4):
             if w & (1 << b):
                 pts.append(((x4 << 2) + b + x_off, y + y_off))
@@ -347,8 +360,13 @@ def _build_backup_table(mu, tbl_va, pool_va, entries):
 
 
 def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, rect_y_override=None,
+                   rect_x_override=None, factory_pixels=None, user_pixels=None,
                    include_base_factory=True, include_base_user=True,
                    flip_h=0, flip_v=0, ddx_disabled=False):
+    if factory_pixels is None:
+        factory_pixels = FX30_FACTORY_PIXELS
+    if user_pixels is None:
+        user_pixels = FX30_USER_PIXELS
     mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
     fw_start = BASE & ~0xFFF
     fw_size = ((BASE - fw_start + len(fw_bytes) + 0xFFF) & ~0xFFF)
@@ -415,8 +433,8 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, rect_y_override=None,
             ))
         return ents
 
-    _build_backup_table(mu, 0x137850C, 0x20040000, make_entries(FX30_FACTORY_PIXELS, include_base_factory))
-    _build_backup_table(mu, 0x137A5FC, 0x20050000, make_entries(FX30_USER_PIXELS, include_base_user))
+    _build_backup_table(mu, 0x137850C, 0x20040000, make_entries(factory_pixels, include_base_factory))
+    _build_backup_table(mu, 0x137A5FC, 0x20050000, make_entries(user_pixels, include_base_user))
 
     CTX, HW, SB = 0x20020000, 0x20020100, 0x20020200
     mu.mem_write(CTX, struct.pack("<I", 0xFFFF) + b"\x00" * 0x3C)
@@ -439,6 +457,8 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, rect_y_override=None,
         rect_x, rect_y, rect_w = 784, 770, 2360
     else:
         rect_x, rect_w = FX30_SLICES[split_ch]
+        if rect_x_override is not None:
+            rect_x = rect_x_override
         rect_y = rect_y_override if rect_y_override is not None else (FX30_STOCK_Y if rect_h == FX30_STOCK_H else FX30_OG_Y)
     mu.mem_write(RECT, struct.pack("<HHii", rect_h, rect_w, rect_y, rect_x))
     mu.mem_write(IMG5, struct.pack("<IB", mode, split_ch | flip_bits))
@@ -455,7 +475,7 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, rect_y_override=None,
     }
 
     def hook_code(uc, addr, _sz, _):
-        if addr == 0xB79F00:
+        if addr == 0xB79DC0:
             trace["cave_entered"] = True
         if addr == 0x825CEA:
             trace["lookup_calls"] += 1
@@ -514,16 +534,18 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, rect_y_override=None,
         for buf in trace["dma_lists"]:
             corrected.extend(_unpack_ddx_sram(buf, rect_x, rect_y))
     elif trace["mismatch_called"]:
-        assert trace["hw_origin"] == (rect_x, rect_y)
+        assert trace["hw_origin"] == ((rect_x >> 2) << 2, rect_y)
         sram_base = 0xFF080000 if split_ch == 1 else 0xFF0B0000
         hw_base_off = 0 if split_ch == 1 else 0x30000
+        # Real HW compares col + hw_origin_x == sram_x, where col = x - rect_x, so corrected sensor x = sram_x + (rect_x & 3).
         for off, ln in zip(trace["sram_offs"], trace["sram_lens"]):
             if ln > 0:
+                assert ln % 8 == 0, f"unaligned SRAM write length {ln}"
                 raw = bytes(mu.mem_read(sram_base + (off - hw_base_off), ln))
-                corrected.extend(_unpack_ddx_sram(raw, 0, 0))
+                corrected.extend(_unpack_ddx_sram(raw, rect_x & 3, 0, check_order=True))
 
     expected_all = [
-        (x, y) for (x, y) in (FX30_FACTORY_PIXELS + FX30_USER_PIXELS)
+        (x, y) for (x, y) in (factory_pixels + user_pixels)
         if rect_x <= x < rect_x + rect_w and rect_y <= y < rect_y + rect_h
     ]
     return trace, sorted(set(corrected)), sorted(set(expected_all))
@@ -535,15 +557,15 @@ class TestDdxbaseFx30(unittest.TestCase):
         cave = json.loads((DES / "ddxbase_fx30_cave_v1.json").read_text(encoding="utf-8"))
         commit = json.loads((DES / "ddxbase_fx30_commit_v1.json").read_text(encoding="utf-8"))
         self.assertEqual(full["design"], "ddxbase_fx30_v1")
-        self.assertEqual(len(cave["sites"]), 42)
+        self.assertEqual(len(cave["sites"]), 133)
         self.assertEqual(len(cave["guards"]), 2)
-        self.assertEqual(len(commit["sites"]), 1)
-        self.assertEqual(len(commit["guards"]), 2)
+        self.assertEqual(len(commit["sites"]), 2)
+        self.assertEqual(len(commit["guards"]), 4)
         self.assertEqual(cave["artifact_sha256"], full["cpapp_sha256"])
         self.assertEqual(commit["artifact_sha256"], full["cpapp_sha256"])
 
         # Disjointness from all other FX30 designs touching cpapp-b.bin
-        ddx_spans = [(0xB79EF0, 0xB79FB8), (0x825BA4, 0x825BC8)]
+        ddx_spans = [(0xB79DB0, 0xB79FE4), (0x723C7C, 0x723CA0), (0x825BA4, 0x825BC8)]
         for p in sorted(DES.glob("*.json")):
             if p.name.startswith("ddxbase_"):
                 continue
@@ -656,18 +678,19 @@ class TestDdxbaseFx30(unittest.TestCase):
         self.assertIn("verdict: READY: all guards and sites stock", out)
         self.assertEqual(bytes(ram), stock)
 
-        # 2. Apply cave (D16) -> 42 writes, E15 flags partial
+        # 2. Apply cave (D16) -> 133 writes, E15 flags partial
         out, st = _run_write_elf(d16, ram)
         self.assertIn("DONE: every site holds the target bytes (apply)", out)
-        self.assertEqual(len(st["writes"]), 42)
+        self.assertEqual(len(st["writes"]), 133)
         out_p, _ = _run_check_elf(e15, ram)
         self.assertIn("NOT READY: partial or foreign state", out_p)
 
-        # 3. Apply commit (E16) -> 1 single 4-byte-aligned write at 0x825bb4
+        # 3. Apply commit (E16) -> 2 atomic 4-byte-aligned writes at 0x723c8c and 0x825bb4
         out, st = _run_write_elf(e16, ram)
         self.assertIn("DONE: every site holds the target bytes (apply)", out)
-        self.assertEqual(len(st["writes"]), 1)
-        self.assertEqual(st["writes"][0], (0x825BB4 & ~63, list(range(0x825BB4 & 63, (0x825BB4 & 63) + 4))))
+        self.assertEqual(len(st["writes"]), 2)
+        self.assertEqual(st["writes"][0], (0x723C8C & ~63, list(range(0x723C8C & 63, (0x723C8C & 63) + 4))))
+        self.assertEqual(st["writes"][1], (0x825BB4 & ~63, list(range(0x825BB4 & 63, (0x825BB4 & 63) + 4))))
 
         # 4. E15 reports APPLIED and exact patched image matches design JSONs
         out, _ = _run_check_elf(e15, ram)
@@ -686,13 +709,13 @@ class TestDdxbaseFx30(unittest.TestCase):
         self.assertIn("NOTHING TO DO", out_d)
         self.assertIn("NOTHING TO DO", out_e)
 
-        # 6. Putback: E17 FIRST (1 write), then D17 (42 writes) -> bit-exact stock restored
+        # 6. Putback: E17 FIRST (2 writes), then D17 (133 writes) -> bit-exact stock restored
         out, st = _run_write_elf(e17, ram)
         self.assertIn("DONE: every site holds the target bytes (put back)", out)
-        self.assertEqual(len(st["writes"]), 1)
+        self.assertEqual(len(st["writes"]), 2)
         out, st = _run_write_elf(d17, ram)
         self.assertIn("DONE: every site holds the target bytes (put back)", out)
-        self.assertEqual(len(st["writes"]), 42)
+        self.assertEqual(len(st["writes"]), 133)
         self.assertEqual(bytes(ram), stock)
         out, _ = _run_check_elf(e15, ram)
         self.assertIn("verdict: READY: all guards and sites stock", out)
@@ -726,10 +749,10 @@ class TestDdxbaseFx30(unittest.TestCase):
 
         # 8. Readback-failure rollbacks restore bit-exact state
         for so, base_img, fail_pts in (
-            (d16, stock, (1, 21, 42)),
-            (e16, stock, (1,)),
-            (e17, bytes(expected_applied), (1,)),
-            (d17, bytes(expected_applied), (1, 21, 42)),
+            (d16, stock, (1, 66, 133)),
+            (e16, stock, (1, 2)),
+            (e17, bytes(expected_applied), (1, 2)),
+            (d17, bytes(expected_applied), (1, 66, 133)),
         ):
             for k in fail_pts:
                 bad = bytearray(base_img)
@@ -813,7 +836,40 @@ class TestDdxbaseFx30(unittest.TestCase):
         self.assertEqual(tr_off["lookup_calls"], 1)
         self.assertEqual(got_off, [])
 
-        # 10. Reverse putback via compiled AArch64 ELFs (E17 then D17) restores bit-exact stock cpapp-b.bin
+        # 10. Without Cave 2 (only Cave 1 commit at 0x825bb4): BASE redirect misses 100% of pixels by 2px!
+        no_shift = bytearray(patched)
+        no_shift[0x723C8C - BASE:0x723C90 - BASE] = stock[0x723C8C - BASE:0x723C90 - BASE]
+        for ch in (1, 2):
+            tr_ns, got_ns, exp_ns = _run_thumb_ddx(bytes(no_shift), 0x08C0, FX30_OG_H, ch)
+            self.assertTrue(tr_ns["cave_entered"] and tr_ns["mismatch_called"])
+            self.assertTrue(len(exp_ns) > 0 and set(got_ns).isdisjoint(set(exp_ns)))
+
+        # 11. Sub-quad stress tests: all 4 phases, split within one quad, merge across adjacent quads,
+        # exact boundaries on Left & Right, y < 94 skipped, x_off % 4 == 0 pass-through, rem in {1, 3}
+        stress_factory = [
+            (130, 20), (600, 20),                                           # y < 94: skipped cleanly
+            (133, 500), (134, 500), (3437, 500), (3438, 500),               # Left boundary (x_off=134, w=3304 -> [134..3437])
+            (2781, 600), (2782, 600), (6109, 600), (6110, 600),             # Right boundary (x_off=2782, w=3328 -> [2782..6109])
+            (500, 1000), (502, 1000),                                       # same BASE quad splits into (q=124, b=2) & (q=125, b=0)
+            (503, 1200), (504, 1200),                                       # two BASE quads merge into single output quad 125!
+            (800, 1500), (801, 1500), (802, 1500), (803, 1500),             # all 4 sub-quad phases on same row
+        ]
+        stress_user = [
+            (501, 1200),                                                    # user list adjacent to factory
+            (3100, 2500), (3101, 2500), (3102, 2500), (3103, 2500),
+        ]
+        for ch in (1, 2):
+            tr_s, got_s, exp_s = _run_thumb_ddx(patched, 0x08C0, FX30_OG_H, ch,
+                                                factory_pixels=stress_factory, user_pixels=stress_user)
+            self.assertEqual(got_s, exp_s)
+        for rx_ov in (132, 133, 135):
+            tr_r, got_r2, exp_r2 = _run_thumb_ddx(patched, 0x08C0, FX30_OG_H, 1, rect_x_override=rx_ov,
+                                                  factory_pixels=stress_factory, user_pixels=stress_user)
+            # Only require interior pixels if rect_x % 4 != 2 where Q0 truncation includes up to 3px before rect_x
+            interior = [p for p in exp_r2 if rx_ov + 4 <= p[0] < rx_ov + 3304 - 4]
+            self.assertTrue(set(interior).issubset(set(got_r2)), f"rx={rx_ov}: {interior} vs {got_r2}")
+
+        # 12. Reverse putback via compiled AArch64 ELFs (E17 then D17) restores bit-exact stock cpapp-b.bin
         _run_write_elf(HFX / fx30_run.WRITE_STEPS["E17"][0], ram)
         _run_write_elf(HFX / fx30_run.WRITE_STEPS["D17"][0], ram)
         self.assertEqual(bytes(ram), stock)

@@ -115,19 +115,19 @@ WRITE_STEPS = {
             "apply the 5.7K encoder-side design ogfile57r300m1_fx30_v3 (as K19, but the MP4 headers keep 3840x2160)"),
     # E15 / D16 / D17 / E16 / E17: open-gate dead/hot-pixel fix (ddxbase_fx30_v1; offline-emulated only, NOT yet run on a physical FX30;
     # same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 in ArcaneLantern/zve1-open-gate-test#34).
-    # Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 42 cave words into the dead-zero .text tail 0xb79f00..0xb79fa8 (D16);
-    # step 2 commits 1 single 4-byte word at 0x825bb4 (E16) so open-gate 0x820/0x880/0x890/0x8c0/0x8d0 redirects its DDX lookup to
-    # Sony's full-sensor 0x8000 BASE defect list.
-    "E15": ("libJit_fx30_E15.so", "c09cfef13aa48d6de69bf60587955c9dbdd31e8e5fe0552d657b579c71a848c7",
-            "check (read-only) ddxbase_fx30_v1: all 4 guards, 42 cave words and 1 commit word; no write"),
-    "D16": ("libJit_fx30_D16.so", "3e99858c744e50257892f38629db2378696f4ff1f153ec7bb627d48a129a85e6",
-            "apply ddxbase_fx30_v1 step 1 (cave: 42 dead-code words at 0xb79f00..0xb79fa8)"),
-    "D17": ("libJit_fx30_D17.so", "1d37b2f1c5cca9cb2d87bf949b0116746b403691fea248121cba7b8be9ea4801",
-            "put back ddxbase_fx30_v1 step 2 (zero 42 cave words at 0xb79f00..0xb79fa8)"),
-    "E16": ("libJit_fx30_E16.so", "b8bb7f265fd1763f18789c7e31f6d4b10d5156c93cf986370428611dab3df508",
-            "apply ddxbase_fx30_v1 step 2 (1 single atomic commit word at 0x825bb4)"),
-    "E17": ("libJit_fx30_E17.so", "3e10d6a5d7078ad71331cf82ee1010fca040bb01e3d726b013af6e6737f3d21d",
-            "put back ddxbase_fx30_v1 step 1 (1 single atomic commit word at 0x825bb4 back to stock)"),
+    # Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 133 cave words (42 BASE-redirect + 91 sub-quad shifter) into the dead-zero
+    # .text tail 0xb79dc0..0xb79fd4 (D16); step 2 commits 2 atomic 4-byte branch words at 0x723c8c and 0x825bb4 (E16) so open-gate
+    # 0x820/0x880/0x890/0x8c0/0x8d0 redirects its DDX lookup to Sony's full-sensor 0x8000 BASE list and shifts x_off % 4 sub-quads.
+    "E15": ("libJit_fx30_E15.so", "41d434b29d15a718d7f39159411194a9c30ea010a6a645fb6d7e7f4cd6b5f429",
+            "check (read-only) ddxbase_fx30_v1: all 6 guards, 133 cave words and 2 commit words; no write"),
+    "D16": ("libJit_fx30_D16.so", "cc12f15edb5d2c6c1f3c729c170915bacd1741ead9f2f3b362e7bfd1c1928edb",
+            "apply ddxbase_fx30_v1 step 1 (caves: 133 dead-code words at 0xb79dc0..0xb79fd4)"),
+    "D17": ("libJit_fx30_D17.so", "812e01099cf68fd952459706bf79d9032208ebf7d8c890cce32af0b1f2b1bf76",
+            "put back ddxbase_fx30_v1 step 2 (zero 133 cave words at 0xb79dc0..0xb79fd4)"),
+    "E16": ("libJit_fx30_E16.so", "eef502e1b7b30cac9c08c106fb57136382fd0ea999174abdf44718fb7eb98056",
+            "apply ddxbase_fx30_v1 step 2 (2 atomic commit words at 0x723c8c and 0x825bb4)"),
+    "E17": ("libJit_fx30_E17.so", "320206a0f7f9c5a177c901ee6378c708e463eb19ec60bb48fc4a9f2cee00d21e",
+            "put back ddxbase_fx30_v1 step 1 (2 atomic commit words at 0x723c8c and 0x825bb4 back to stock)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})

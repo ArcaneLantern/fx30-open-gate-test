@@ -1,8 +1,8 @@
 /* FX30 6.01 ddxbase (open-gate BASE defect-map redirect) state checker. READ-ONLY.
  * Reuses fx30read.c (unmodified) for syscalls, output, and the single read-only
  * coprocessor transfer call (direction 0: coprocessor -> main memory).
- * Reads all 4 guards (cave + commit site), all 42 cave words, and the 1 commit word
- * at 0x825bb4 and reports READY (stock), APPLIED (target), or NOT READY. Zero write paths. */
+ * Reads all 6 guards (caves + commit sites), all 133 cave words, and the 2 commit words
+ * at 0x723c8c and 0x825bb4 and reports READY (stock), APPLIED (target), or NOT READY. Zero write paths. */
 #define constructor unused
 #include "fx30read.c"
 #undef constructor

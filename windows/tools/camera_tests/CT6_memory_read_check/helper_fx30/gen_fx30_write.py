@@ -145,9 +145,9 @@ def regions(name):
     if name == "og57cp_fx30_v1":
         return OG57CP_SITES, OG57CP_GUARDS
     if name == "ddxbase_fx30_cave_v1":
-        return ((0xB79F00, 0xB79FA8),), ((0xB79EF0, 0xB79F00), (0xB79FA8, 0xB79FB8))
+        return ((0xB79DC0, 0xB79FD4),), ((0xB79DB0, 0xB79DC0), (0xB79FD4, 0xB79FE4))
     if name == "ddxbase_fx30_commit_v1":
-        return ((0x825BB4, 0x825BB8),), ((0x825BA4, 0x825BB4), (0x825BB8, 0x825BC8))
+        return ((0x723C8C, 0x723C90), (0x825BB4, 0x825BB8)), ((0x723C7C, 0x723C8C), (0x723C90, 0x723CA0), (0x825BA4, 0x825BB4), (0x825BB8, 0x825BC8))
     r = json.loads(LCD_REGIONS.read_text(encoding="utf8"))[name]
     return tuple((int(a, 16), int(b, 16)) for a, b in r["sites"]), tuple((int(a, 16), int(b, 16)) for a, b in r["guards"])
 

@@ -522,9 +522,9 @@ def main():
     elif a.what in ("ddxbase", "ddxbase-putback"):
         say("The open-gate dead/hot-pixel fix (ddxbase_fx30_v1) is OFFLINE-EMULATED ONLY and has NOT YET RUN ON A PHYSICAL FX30")
         say("  (the identical DDX BASE redirect mechanism was hardware-proven on ZV-E1 2.02 in ArcaneLantern/zve1-open-gate-test#34).")
-        say("  It writes a 42-word Thumb-2 cave into the dead-zero .text tail of cpapp-b.bin RAM (0xb79f00..0xb79fa8, D16) and then commits")
-        say("  1 atomic 4-byte branch word at 0x825bb4 (E16) so mismatched open-gate 0x820/0x880/0x890/0x8c0/0x8d0 movie modes use Sony's")
-        say("  full-sensor 0x8000 BASE defect table (factory + user Pixel Mapping). Stock 16:9 modes pass through untouched.")
+        say("  It writes a 133-word Thumb-2 cave pair into the dead-zero .text tail of cpapp-b.bin RAM (0xb79dc0..0xb79fd4, D16) and then commits")
+        say("  2 atomic 4-byte branch words at 0x723c8c and 0x825bb4 (E16) so mismatched open-gate 0x820/0x880/0x890/0x8c0/0x8d0 movie modes use")
+        say("  Sony's full-sensor 0x8000 BASE defect table (factory + user Pixel Mapping) shifted for FX30's x_off % 4 == 2 slice alignment.")
         say("  A cold boot (battery out for 10 seconds) returns the camera to stock.")
         say("Before you go on: a charged battery and %s." % STILL)
     elif a.what in ("playback", "playback-putback"):

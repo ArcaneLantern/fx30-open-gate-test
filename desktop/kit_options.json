@@ -202,7 +202,7 @@
    "args": [
     "ddxbase-check"
    ],
-   "text": "READ-ONLY check (E15) for ddxbase_fx30_v1: inspects all 4 guards, 42 cave words and 1 commit word. Zero writes."
+   "text": "READ-ONLY check (E15) for ddxbase_fx30_v1: inspects all 6 guards, 133 cave words and 2 commit words. Zero writes."
   },
   {
    "name": "Dead/hot-pixel fix apply (ddxbase, offline-emulated)",
