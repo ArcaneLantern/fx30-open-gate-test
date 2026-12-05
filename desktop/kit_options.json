@@ -30,12 +30,21 @@
    ],
    "default": false,
    "text": "After an apply: one more read-only session in Movie (unplug, set Movie, plug in again). On the A7S III it corrected a glitchy live view; a short recording does the same. Nothing is written in it."
+  },
+  {
+   "name": "4-Axis Anamorphic IBIS Roll Lock (offline-emulated)",
+   "args": [
+    "--ibis-roll-lock"
+   ],
+   "default": false,
+   "text": "With an open-gate or screen apply/putback: also lock IBIS Roll axis (I16/I17, 4-axis Pitch/Yaw/X/Y only). OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
   }
  ],
  "extra": [
   "--no-screen",
   "--no-meta",
-  "--ddxbase"
+  "--ddxbase",
+  "--ibis-roll-lock"
  ],
  "modes": [
   {
@@ -217,6 +226,20 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx30_v1 back to stock (E17 commit word restored first, then D17 cave zeroed)."
+  },
+  {
+   "name": "4-Axis Anamorphic IBIS Roll Lock (offline-emulated)",
+   "args": [
+    "ibis-roll-lock"
+   ],
+   "text": "Disable IBIS Roll axis compensation (I16: 5 words in cpapp-b.bin) while keeping 4-axis Pitch/Yaw/X/Y stabilization active for anamorphic lenses. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Put back 4-Axis IBIS Roll Lock (restore 5-axis stock)",
+   "args": [
+    "ibis-roll-lock-putback"
+   ],
+   "text": "Put the 4-Axis IBIS Roll Lock words back to stock 5-axis IBIS (I17)."
   }
  ]
 }
