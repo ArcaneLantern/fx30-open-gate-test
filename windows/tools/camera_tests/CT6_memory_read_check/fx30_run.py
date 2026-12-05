@@ -128,9 +128,14 @@ WRITE_STEPS = {
             "apply ddxbase_fx30_v1 step 2 (2 atomic commit words at 0x723c8c and 0x825bb4)"),
     "E17": ("libJit_fx30_E17.so", "320206a0f7f9c5a177c901ee6378c708e463eb19ec60bb48fc4a9f2cee00d21e",
             "put back ddxbase_fx30_v1 step 1 (2 atomic commit words at 0x723c8c and 0x825bb4 back to stock)"),
+    # Higher bitrates 200/300 Mbps for 4K Long-GOP (hbr_fx30_v1 / og_highbitrate_fx30_v1; offline-emulated only, NOT yet run on physical FX30 hardware; port of hardware-proven ZV-E1 PR #38)
+    "G19": ("libJit_fx30_G19.so", "813b44632914da602d68efa24b3e030bf73c21d45e6928b1b55b4e7d14e85723",
+            "apply higher bitrates hbr_fx30_v1 (200/300 Mbps for 40 4K Long-GOP profiles, 23.98p/25p/29.97p: 160 av-cam.bin data sites, 0 code sites; offline-emulated only)"),
+    "G20": ("libJit_fx30_G20.so", "ccb9d98b5be44357e26e39f867685c25fd499edfe0988f40a274f3fff903fc2a",
+            "put back higher bitrates hbr_fx30_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "G": 1400}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x880", "0x890", "0x8c0", "0x8d0")
 # Libraries this kit published before and no longer runs (kit v1, 2026-11-26). With PINS they are the files a run may delete from the camera's
