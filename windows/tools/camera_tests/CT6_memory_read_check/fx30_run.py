@@ -128,9 +128,14 @@ WRITE_STEPS = {
             "apply ddxbase_fx30_v1 step 2 (2 atomic commit words at 0x723c8c and 0x825bb4)"),
     "E17": ("libJit_fx30_E17.so", "320206a0f7f9c5a177c901ee6378c708e463eb19ec60bb48fc4a9f2cee00d21e",
             "put back ddxbase_fx30_v1 step 1 (2 atomic commit words at 0x723c8c and 0x825bb4 back to stock)"),
+    # I16 / I17: 4-Axis Anamorphic IBIS Roll Lock (ibisroll_fx30_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE)
+    "I16": ("libJit_fx30_I16.so", "1b5740e93be6524d77be60201e4d49108707c9e5928a5aef14607a1ccbc9cb33",
+            "apply ibisroll_fx30_v1 (4-Axis Anamorphic IBIS Roll Lock: 5 words in cpapp-b.bin RAM; OFFLINE-EMULATED ONLY)"),
+    "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
+            "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "I": 1800}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x880", "0x890", "0x8c0", "0x8d0")
 # Libraries this kit published before and no longer runs (kit v1, 2026-11-26). With PINS they are the files a run may delete from the camera's

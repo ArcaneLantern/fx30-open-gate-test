@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "design": "ibisroll_fx30_v1",
+ "build": "fx30_601",
+ "camera": "ILME-FX30 6.01",
+ "title": "4-Axis Anamorphic IBIS Roll Lock (disable Roll axis; keep Pitch/Yaw/X/Y)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 NOT YET RUN ON PHYSICAL HARDWARE",
+ "artifact": "cpapp-b.bin",
+ "artifact_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "load_base": "0x00108000",
+ "persistent_writes": false,
+ "sites": [
+  {
+   "address": "0x00a10b04",
+   "stock": "5ed04cf2",
+   "new": "00bf4cf2",
+   "note": "0x00a10b04: beq #0xa10bc4 (5ed0) -> nop (00bf); force Roll IBIS filter to run its reset block"
+  },
+  {
+   "address": "0x00a115f0",
+   "stock": "12880280",
+   "new": "00220280",
+   "note": "0x00a115f0: ldrh r2,[r2] (1288) -> movs r2,#0 (0022) in get_roll_xy (0x015cc238)"
+  },
+  {
+   "address": "0x00a115fc",
+   "stock": "00880880",
+   "new": "00200880",
+   "note": "0x00a115fc: ldrh r0,[r0] (0088) -> movs r0,#0 (0020) in get_roll_xy (0x015cc23a)"
+  },
+  {
+   "address": "0x00a11608",
+   "stock": "5c10b0f9",
+   "new": "5c104ff0",
+   "note": "0x00a1160a: ldrsh.w r0,[r0] (b0f90000) -> mov.w r0,#0 (4ff00000) in get_roll_angle_1 (aligned word at 0x00a11608)"
+  },
+  {
+   "address": "0x00a11618",
+   "stock": "b0f90000",
+   "new": "4ff00000",
+   "note": "0x00a11618: ldrsh.w r0,[r0] (b0f90000) -> mov.w r0,#0 (4ff00000) in get_roll_angle_2 (0x015cc23c)"
+  }
+ ],
+ "guards": [
+  {
+   "address": "0x00a10af4",
+   "length": 16,
+   "bytes": "2de9000f89b00d46044606f009fb0028",
+   "note": "16-byte prologue guard before 0x00a10b04 (push.w/sub/mov/bl 0xa17114/cmp r0,#0)"
+  },
+  {
+   "address": "0x00a10b08",
+   "length": 16,
+   "bytes": "3821002045f2dc02c0f25c11c0f25112",
+   "note": "16-byte reset-block guard after 0x00a10b04 (zeroes 0x015cc238 and 0x015150dc)"
+  },
+  {
+   "address": "0x00a115e0",
+   "length": 16,
+   "bytes": "c0f26111087070474cf23822c0f25c12",
+   "note": "16-byte guard before 0x00a115f0 (0x00a115e0..0x00a115f0)"
+  },
+  {
+   "address": "0x00a115f4",
+   "length": 8,
+   "bytes": "4cf23a20c0f25c10",
+   "note": "8-byte guard between 0x00a115f0 and 0x00a115fc (movw/movt 0x015cc23a)"
+  },
+  {
+   "address": "0x00a11600",
+   "length": 8,
+   "bytes": "70474cf23c20c0f2",
+   "note": "8-byte guard between 0x00a115fc and 0x00a11608 (bx lr; movw/movt 0x015cc23c)"
+  },
+  {
+   "address": "0x00a1160c",
+   "length": 12,
+   "bytes": "000070474cf23c20c0f25c10",
+   "note": "12-byte guard between 0x00a11608 and 0x00a11618 (bx lr; movw/movt 0x015cc23c)"
+  },
+  {
+   "address": "0x00a1161c",
+   "length": 16,
+   "bytes": "704742f60331c0f261110870704700f0",
+   "note": "16-byte epilogue guard after 0x00a11618 (0x00a1161c..0x00a1162c)"
+  }
+ ]
+}
