@@ -38,11 +38,20 @@ Volatile RAM add-on enabling **XAVC S-I 4K (All-Intra 3840x2560 at 23.98p, 25p, 
   - **3 units** in `Group @0x07cd8` (`gid=0x88`, parent `0x6fa` = `74,448,896` B / `71.00 MiB`, total `74,028,288` B -> `420,608` B headroom).
   - **1 unit** in `Group @0x07f30` (`gid=0x8c`, parent `0x74d` = `81,788,928` B / `78.00 MiB`, total `78,589,696` B -> `3,199,232` B headroom).
 - The `ogsq_fx30_v2` first-stage raster (`3008 + 3008 = 6016` bytes/row x `3976` rows = `23,919,616` B = `22.81 MiB`) **already fits** inside stock `0x57f` with `756,480` B to spare.
-- Raising `0x57f` to `28.50 MiB` (`29,884,416` B) overflows both parent pools (`85.50 MiB > 71.00 MiB` and `79.92 MiB > 78.00 MiB`) without also raising `0x6fa`/`0x74d`. Therefore `DmmCfg` **must remain stock** (`0` patches).
+- Raising `0x57f` to `28.50 MiB` (`29,884,416` B) overflows both parent pools (`85.50 MiB > 71.00 MiB` and `79.92 MiB > 78.00 MiB`) if all three `0x57f` units keep `0x57f` without also adjusting `0x6fa`/`0x74d` or reassigning unit 3 (e.g., to `0x8fe` at `1.00 MiB` -> `58.0 MiB <= 71.00 MiB`). Because `ogsq_fx30_v2` fits in `22.81 MiB <= 23.53 MiB`, `DmmCfg` **must remain stock** (`0` patches) for this kit.
 
-### 5. `Opt-vprf-si` (`libmpr.so` `0x220f8c`) Caveat
+### 5. `Opt-vprf-si` (`libmpr.so` `0x220f8c`) Caveat & No-`ogfile` Trace
 - `0x220f8c` inside `FUN_00220eb4` is patched from `mov w1, #0xf790` (`01f29e52`) to `mov w1, #0xf600` (`01c09e52`), adjusting the `(w << 16) | h` constant so `(3840 << 16) | 2560` yields `0` and selects the 4K XAVC S-I VPRF UUID (`060e2b340401010a0401020201323001`) instead of falling back to HD (`...0201`).
+- **Why standalone direct-descriptor designs don't need `0x220f8c` vs why `ogfile2560_hs_s_fx30_v2` does:**
+  - `libmpr.so` `config()` (`0x21fef0`) fills `cfg+0x28` from its compiled-in switch table (`0x21ff68: mov w6, #0x870` = `2160` for `comb=9`), not from `av-cam.bin` descriptors.
+  - With **only** the 6 descriptor patches (and no `ogfile` `0x21ff68` patch), `config(9)` still writes `(3840 << 16) | 2160`, so `FUN_00220eb4` is reached (`0x22115c`) and **stock** `#0xf790` emits the 4K UUID `060e2b340401010a0401020201323001` (confirmed in Unicorn).
+  - Once `ogfile2560_hs_s_fx30_v2` patches `0x21ff68` to `2560` (`#0xa00`), `config(9)` passes `(3840 << 16) | 2560` into `FUN_00220eb4`; without `Opt-vprf-si`, stock `#0xf790` misses and emits the HD fallback UUID (`060e2b340401010a0401020201323103` / `...04`). Adding `Opt-vprf-si` restores the 4K UUID.
 - **Caveat**: because the 4K check uses a single constant subtraction, shifting `2160 -> 2560` causes stock `3840x2160` and DCI `4096x2160` S-I requests (tested as negative controls in the verifier) to fall back to the HD UUID while `ogfile` Open Gate is active; cold reboot restores stock.
+
+### 6. Twins `205204..205209` (`desc[164..169]`) Reachability Proof
+- Scanning `av-cam.bin` shows only 3 `ADRP+ADD` references to the descriptor table `0x392758`: `0x2245b4` (`MATCH` at `0x224490`), `0x21d3ec` (reads `[desc+0x28]` using `MATCH`'s returned index), and `0x224470` (reads `[desc+0x3c]` using `MATCH`'s returned index).
+- `MATCH` scans linearly from `x0 = 3` (`0x2245cc`) and returns on the first matching row (`0x2246c4: b #0x2246e0`), comparing `+0x00..+0x18`, `+0x24`, `+0x40..+0x58`, `+0x7e`, `+0x80`.
+- Each `desc[112..117]` (`105204..105209`) and its `desc[164..169]` twin (`205204..205209`) are byte-identical across every `MATCH`-tested field (differing only at `+0x28` key, `+0x38` `use_core`, `+0x3c`, and `+0x78`). Because `112..117 < 164..169`, `MATCH` always selects `105204..105209` first for `3840x2560` regardless of rate or quality class.
 
 ## Patch Summary (`og_xavcsi_fx30_601.json`)
 

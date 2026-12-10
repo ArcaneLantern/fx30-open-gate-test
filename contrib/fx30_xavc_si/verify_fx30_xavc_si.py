@@ -259,6 +259,37 @@ def verify_avcam_functions(av: bytes) -> None:
     assert (i_a7_sb.mnemonic, i_a7_sb.op_str) == ("ldrb", "w9, [x10, #0xa7]")
     assert (i_a7_lv.mnemonic, i_a7_lv.op_str) == ("ldrb", "w8, [x8, #0xa7]")
 
+    # Prove only 3 ADRP+ADD references to DESC (0x392758) exist in av-cam.bin:
+    # 0x2245b4 (MATCH), 0x21d3ec (reads [desc+0x28] by MATCH index), 0x224470 (reads [desc+0x3c] by MATCH index).
+    desc_refs = []
+    for off in range(0, 0x350000, 4):
+        w = struct.unpack_from("<I", av, off)[0]
+        if (w & 0x9F000000) == 0x90000000:
+            rd = w & 31
+            imm = ((w >> 29) & 3) | (((w >> 5) & 0x7FFFF) << 2)
+            if imm & (1 << 20):
+                imm -= 1 << 21
+            if (off & ~0xFFF) + (imm << 12) == (DESC & ~0xFFF):
+                for k in range(1, 6):
+                    w2 = struct.unpack_from("<I", av, off + k * 4)[0]
+                    if (w2 & 0xFF800000) == 0x91000000 and ((w2 >> 5) & 31) == rd and ((w2 >> 10) & 0xFFF) == (DESC & 0xFFF):
+                        desc_refs.append(off)
+                        break
+    assert desc_refs == [0x21D3EC, 0x224470, 0x2245B4], [hex(x) for x in desc_refs]
+
+    # Verify each patched desc[112..117] and its 205204..205209 twin desc[164..169] are identical on all MATCH-tested fields
+    doc = json.loads(DESIGN_PATH.read_text(encoding="utf8"))
+    match_spans = ((0x00, 0x1C), (0x24, 0x28), (0x40, 0x5C), (0x7E, 0x82))
+    for m in doc["descriptors"]:
+        i1, i2 = m["descriptor"], m["twin_never_reached"]
+        assert i1 < i2
+        b1 = av[DESC + i1 * 0x90 : DESC + (i1 + 1) * 0x90]
+        b2 = av[DESC + i2 * 0x90 : DESC + (i2 + 1) * 0x90]
+        for s, e in match_spans:
+            assert b1[s:e] == b2[s:e], f"MATCH field mismatch between desc[{i1}] and desc[{i2}] @ {hex(s)}"
+        diffs = [off for off in range(0, 0x90, 4) if b1[off : off + 4] != b2[off : off + 4]]
+        assert diffs == [0x28, 0x38, 0x3C, 0x78], (i1, i2, [hex(x) for x in diffs])
+
 
 class AvCamEmu:
     SPAN = 0xD00000
@@ -767,6 +798,16 @@ def verify_all(avcam_path: Path, libmpr_path: Path, dmmcfg_path: Path | None, cp
     verify_mvpcst_deadness(lm)
     l_stock = LibMprEmu(lm)
     l_both = LibMprEmu(lm_both)
+
+    # Also test intermediate libmpr states for Opt-vprf-si (FUN_00220eb4 / 0x220f8c):
+    # (1) 6 descriptors only / no ogfile (stock libmpr): cfg_wh=(2160, 3840), stock FUN_00220eb4 emits 4K UUID;
+    #     applying Opt-vprf-si without ogfile breaks stock 2160 to HD fallback UUID.
+    # (2) ogfile2560_hs_s_fx30_v2 without Opt-vprf-si: cfg_wh=(2560, 3840), stock FUN_00220eb4 misses -> HD fallback UUID.
+    lm_only_vprf = bytearray(lm)
+    lm_only_vprf[0x220F8C:0x220F90] = bytes.fromhex("01c09e52")
+    l_only_vprf = LibMprEmu(bytes(lm_only_vprf))
+    l_ogfile_only = LibMprEmu(lm_state)
+
     tested_mp4 = 0
     for rc in (0, 2):
         for ri in range(2, 0x36):
@@ -781,11 +822,18 @@ def verify_all(avcam_path: Path, libmpr_path: Path, dmmcfg_path: Path | None, cp
                 assert struct.unpack_from("<HH", cfg1, 0x28) == (2560, 3840)
                 assert sz0 == (3840, 2160) and sz1 == (3840, 2560)
                 if tested_mp4 == 0:
-                    assert l_stock.vprf(cfg0) == "060e2b340401010a0401020201323001"
-                    assert l_both.vprf(cfg1) == "060e2b340401010a0401020201323001"
+                    uuid_4k = "060e2b340401010a0401020201323001"
+                    uuid_hd = "060e2b340401010a0401020201323103" if rc == 0 else "060e2b340401010a0401020201323104"
+                    assert l_stock.vprf(cfg0) == uuid_4k
+                    assert l_only_vprf.vprf(cfg0) == uuid_hd
+                    if s4_path.exists():
+                        r_og, cfg_og = l_ogfile_only.config(9, rc, ri)
+                        assert r_og == 0 and struct.unpack_from("<HH", cfg_og, 0x28) == (2560, 3840)
+                        assert l_ogfile_only.vprf(cfg_og) == uuid_hd
+                    assert l_both.vprf(cfg1) == uuid_4k
                 tested_mp4 += 1
     assert tested_mp4 > 0
-    print(f"[PASS] Unicorn libmpr.so: comb[9]=3840x2560, {tested_mp4} MP4 requests + VPRF UUID verified, m_vpcSt[9] deadness proved")
+    print(f"[PASS] Unicorn libmpr.so: comb[9]=3840x2560, {tested_mp4} MP4 requests + VPRF UUID (no-ogfile vs ogfile+Opt-vprf-si) verified, m_vpcSt[9] deadness proved")
 
     if dmmcfg_path is not None:
         cp = cpapp_path.read_bytes() if cpapp_path is not None else None
