@@ -141,11 +141,11 @@ WRITE_STEPS = {
     "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
             "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
     # R36 / R37 / R38: Focus Magnifier during Bright Monitoring (brightmag_fx30_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE)
-    "R36": ("libJit_fx30_R36.so", "9e57f51cf73a9854b28d525050e898810e37e11465b4d011360f90b9ac88b6df",
+    "R36": ("libJit_fx30_R36.so", "16da52be4482729d04a6c2d21afa69da5e18792964965c43396170feea16b8b8",
             "check (read-only) brightmag_fx30_v1 (Focus Magnifier during Bright Monitoring)"),
-    "R37": ("libJit_fx30_R37.so", "b2a410e5db42219b0e58b1680834179cc3fbb26b26f20effa348ad95d4cb3282",
+    "R37": ("libJit_fx30_R37.so", "96f344acc538d782b86989acfcbe6b3576882f246334c20a41c0ced2a0945100",
             "apply brightmag_fx30_v1 (unlock Focus Magnifier during Bright Monitoring; OFFLINE-EMULATED ONLY)"),
-    "R38": ("libJit_fx30_R38.so", "e2305f1ee60561d0af2f5a92f415a23a7f775686702cb527dbfe13e419ca7c2f",
+    "R38": ("libJit_fx30_R38.so", "d43c50eb9b5da87aad8e366c7d9069577f30629442301f5b837a3a2931c6650d",
             "put back brightmag_fx30_v1 (restore stock Bright Monitoring focus-magnification exclusion)"),
 }
 # 2026-12-23, THE SAVED 5.7K SETTING. Until kit 1.1 the step K16 set byte 0x155d630 to 3 (how many scaler units the camera uses). The camera saves that byte at a
