@@ -141,11 +141,11 @@ WRITE_STEPS = {
     "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
             "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
     # J36 / J37 / J38: third-party battery % display & #0x3c3 caution skip (battpct_fx30_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE)
-    "J36": ("libJit_fx30_J36.so", "ce98f91e8edbd10e8d1c0a239a3c92ff8d2e70e2aec71c103680a07478a9fef5",
+    "J36": ("libJit_fx30_J36.so", "eee27dee5d0f7afa9114070bb2e99e139d522648ad26db576d81d9d6f92df426",
             "check (read-only) battpct_fx30_v1 (third-party battery % display and caution skip)"),
-    "J37": ("libJit_fx30_J37.so", "af23df66610dfd5d6de13f92431c6312c34055aeeb2941baf9325367a08ce6e7",
+    "J37": ("libJit_fx30_J37.so", "3776a7601aca1afb723e4ebdd91e79588bf3272e8b375b8f9b0678d04c1baada",
             "apply battpct_fx30_v1 (show battery % and skip #0x3c3 caution for third-party batteries; OFFLINE-EMULATED ONLY)"),
-    "J38": ("libJit_fx30_J38.so", "64e9ea572ec1e8a0af07c5d1a235c8d9f7985f9f862f60573686ff5d2304dd62",
+    "J38": ("libJit_fx30_J38.so", "a99cd6c49e547dbc481b8f462ed491a7bbca2f485c82168477020fc7c039973e",
             "put back battpct_fx30_v1 (restore stock third-party battery suppression and caution)"),
 }
 # 2026-12-23, THE SAVED 5.7K SETTING. Until kit 1.1 the step K16 set byte 0x155d630 to 3 (how many scaler units the camera uses). The camera saves that byte at a

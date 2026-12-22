@@ -54,9 +54,9 @@ import fx30_run  # noqa: E402
 
 
 EXPECTED_HASHES = {
-    "J36": ("libJit_fx30_J36.so", "ce98f91e8edbd10e8d1c0a239a3c92ff8d2e70e2aec71c103680a07478a9fef5"),
-    "J37": ("libJit_fx30_J37.so", "af23df66610dfd5d6de13f92431c6312c34055aeeb2941baf9325367a08ce6e7"),
-    "J38": ("libJit_fx30_J38.so", "64e9ea572ec1e8a0af07c5d1a235c8d9f7985f9f862f60573686ff5d2304dd62"),
+    "J36": ("libJit_fx30_J36.so", "eee27dee5d0f7afa9114070bb2e99e139d522648ad26db576d81d9d6f92df426"),
+    "J37": ("libJit_fx30_J37.so", "3776a7601aca1afb723e4ebdd91e79588bf3272e8b375b8f9b0678d04c1baada"),
+    "J38": ("libJit_fx30_J38.so", "a99cd6c49e547dbc481b8f462ed491a7bbca2f485c82168477020fc7c039973e"),
 }
 
 EXPECTED_APPFW_SHA256 = "72d9136ff0ace1a10220f3da354fb61b1b8aa61236b62f5a42d5cbe4afb24883"
