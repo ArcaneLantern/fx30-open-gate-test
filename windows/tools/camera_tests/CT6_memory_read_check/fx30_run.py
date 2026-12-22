@@ -141,11 +141,11 @@ WRITE_STEPS = {
     "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
             "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
     # W36 / W37 / W38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx30_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE)
-    "W36": ("libJit_fx30_W36.so", "0a6ef70859b14c81185eade610c71195cb0a330fcc542ab7780d56aa6ec4d01e",
+    "W36": ("libJit_fx30_W36.so", "617a15b2cb3c25372bb55adfbacef46157c6a20d1585b2228137d56e5854401f",
             "check (read-only) cardspeed400_fx30_v1: code + data guards and all 10 sites, no write"),
-    "W37": ("libJit_fx30_W37.so", "e4646f8abd3c7b87125e1a1963895d769efe455756d879185da4f47fdbaa276f",
+    "W37": ("libJit_fx30_W37.so", "c33ffb62a8f64c616d818eb1f7aa3266ddab7e417238f1083dd2a9685a7d698b",
             "apply cardspeed400_fx30_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
-    "W38": ("libJit_fx30_W38.so", "441931aa2e275045c09561716f6832ac0e4fcdd4c7ea40bb9dad1f95a5024707",
+    "W38": ("libJit_fx30_W38.so", "060c4d508e3a46c9663e71fe12dd106c4e6b9944bd50da86a449c1fadd5ef705",
             "put back cardspeed400_fx30_v1"),
 }
 # 2026-12-23, THE SAVED 5.7K SETTING. Until kit 1.1 the step K16 set byte 0x155d630 to 3 (how many scaler units the camera uses). The camera saves that byte at a
