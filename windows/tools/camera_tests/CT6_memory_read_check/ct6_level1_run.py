@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """CT6: send the level 1 read-check helper, remove it again, fetch its result. NOT A READ-ONLY TEST.
 
 This is the only camera script in the map that writes a file to the camera and makes the camera run code that

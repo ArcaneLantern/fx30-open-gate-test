@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Run the coprocessor's own resize calculation (cpapp-b.bin 6.02, RC calc 0xa2cabc -> core 0xa2c536 -> target calculation 0x13d518) alone
 in Unicorn, on the input block the four-core emulation shows CalcRC (0x445a38) building for the stock full-frame 4K request, and compare
 the result block with what the camera stored at 0x145091c (level 8 reads of requests 15 to 22).

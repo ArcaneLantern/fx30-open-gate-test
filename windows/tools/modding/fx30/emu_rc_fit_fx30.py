@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """FX30 6.01 port (2026-11-26): build/emu_rc_fit.py's resize calculation run on the FX30's own code.
 
   C:\\Python313\\python.exe -B build\\emu_rc_fit_fx30.py      -> evidence/fx30/sensor/rc_fit_fx30_emu.json

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """The MP4 writer's size code (libmpr.so 6.02) run in Unicorn: stock, and with the sites of build/mp4_meta_sites.py for 3840x2560 and 5760x3840.
 
 For the four formats of the open-gate states (combs 0, 2 AVC; 5, 7 HEVC), 23.98p and 25p, and every bit-rate index of the request:

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """The picture size the camera's MP4 writer puts in an open-gate file (libmpr.so 6.02): code sites, shared by build_ogfile.py and build_og57.py
 (--meta) and checked by build/emu_mp4_meta.py. 2026-11-24, at the owner's request ("add the correct metadata tags inside the sony stream so we
 dont have to remux with ffmpeg ... 5760x3840 and 3:2 instead of 3840x2160 16:9").

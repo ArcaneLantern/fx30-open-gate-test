@@ -1,3 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Shared pieces of camera test CT1 (first contact over USB-C, reads only).
 
 Holds the things every stage relies on:
@@ -25,6 +31,10 @@ REPO = MAP_ROOT.parent                        # ...\A7iv Firmware
 CAMERA_RE = MAP_ROOT / "third_party"
 PMCA_ROOT = CAMERA_RE / "sony-pmca-re"
 PMCA_COMMIT = "a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0"
+KIT_NAME = "FX30 open gate test kit"
+KIT_VERSION = "1.1"                              # shown by every launcher; the app's versionName goes with it
+KIT_BUILD = "373b87dbe19ca3cb076fd1d6f5cc6202"   # this kit's build id: every session log and manifest records it
+KIT_CREDIT = "Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern. GPL-3.0-only with additional terms (see NOTICE)."
 BK4_DIR = CAMERA_RE / "a7iv" / "sony-a7iv-feature-research" / "scripts"
 PRIVATE_ROOT = REPO / "camera_private"        # outside the map's git repository
 PREDICTIONS = HERE / "predictions.json"
@@ -117,6 +127,7 @@ class Session:
         if write:
             self.dir = Path(root or PRIVATE_ROOT) / ("%s_%s_%s" % (test, stamp, stage))
             self.dir.mkdir(parents=True, exist_ok=False)
+        self.log("kit", kit="%s %s build %s" % (KIT_NAME, KIT_VERSION, KIT_BUILD), credit=KIT_CREDIT)
 
     def log(self, kind, **fields):
         event = {"t": round(time.monotonic() - self.t0, 4), "kind": kind}
@@ -144,6 +155,8 @@ class Session:
         manifest = {
             "test": self.test,
             "stage": self.stage,
+            "kit": "%s %s build %s" % (KIT_NAME, KIT_VERSION, KIT_BUILD),
+            "credit": KIT_CREDIT,
             "started_utc": self.started_utc,
             "status": status,
             "error": error,

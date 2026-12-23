@@ -3,6 +3,10 @@
  "kit": "FX30",
  "title": "FX30 open gate",
  "subtitle": "Firmware 6.01 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
+ "kit_name": "FX30 open gate test kit",
+ "kit_version": "1.1",
+ "kit_build": "373b87dbe19ca3cb076fd1d6f5cc6202",
+ "contributors": "Maximapple, gudelgado1, jeromykovatana, t2r05, leogenot (macOS layer); details in NOTICE",
  "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx30_apply.py",
  "sessions": "windows/camera_private",
  "python": {

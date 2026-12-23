@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use or build on this work, credit Arcane Lantern (https://github.com/ArcaneLantern) and the contributors named in NOTICE, and keep the GPL-3.0-only licence and the NOTICE terms."
+type: software
+title: "FX30 open gate test kit"
+authors:
+  - name: "Arcane Lantern"
+    website: "https://github.com/ArcaneLantern"
+  - alias: "Maximapple"
+    website: "https://github.com/Maximapple"
+  - alias: "gudelgado1"
+    website: "https://github.com/gudelgado1"
+  - alias: "jeromykovatana"
+    website: "https://github.com/jeromykovatana"
+  - alias: "t2r05"
+    website: "https://github.com/t2r05"
+  - alias: "leogenot"
+    website: "https://github.com/leogenot"
+license: GPL-3.0-only
+repository-code: "https://github.com/ArcaneLantern/fx30-open-gate-test"
+url: "https://github.com/ArcaneLantern"
+references:
+  - type: software
+    title: "Sony-PMCA-RE"
+    authors:
+      - alias: "ma1co"
+    license: MIT
+    repository-code: "https://github.com/ma1co/Sony-PMCA-RE"

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX30 open gate test kit, https://github.com/ArcaneLantern/fx30-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Build `outsz2560_fx30_v1`: the FX30 6.01 (fx30_601) counterpart of the A7 IV's working `outsz2560_v1` (FX30 port, 2026-11-26).
 
   C:/Python313/python.exe -B build/build_ram_words_fx30.py      writes modding/designs/outsz2560_fx30_v1.json and _pokes_ram.txt
