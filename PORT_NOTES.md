@@ -104,7 +104,7 @@ Everything here was read from the FX30 6.01 firmware update (`BODYDATA.DAT`, SHA
   | 5952 × 3968 | 1/1 | 2057 rows from row 190: the 16:9 cut the A7 IV showed without the ratio |
   | 5952 × 3968 | 27/32 | **all 2438 rows from row 0** |
 
-## 5.7K: `og57n_fx30_v1`, `og57cp_fx30_v1`, `ogfile57r300m1_fx30_v4` (steps K5, K16, K19; added 2026-11-28, not run)
+## 5.7K: `og57n_fx30_v1`, `og57cp_fx30_v2`, `ogfile57r300m1_fx30_v4` (steps K5, K16, K19; added 2026-11-28; K16 in this form since kit 1.1, not run)
 
 The A7 IV's real 5760 × 3840 state (which records on the A7 IV) at the FX30's addresses. The sensor side is `ogsq_fx30_v2`'s.
 
@@ -113,17 +113,19 @@ The A7 IV's real 5760 × 3840 state (which records on the A7 IV) at the FX30's a
   - First scaler: 3016 × 3976 in, 2912 × 3844 out per half, step 4233/4096 in both directions (0.968). The row pad is 2 (the A7 IV's is 6): the firmware's own fit gives it, because 3976 stage rows hold 3847 output rows at this step.
   - The records pass every rule of `lint_split_record.py`.
   - `emu_rc_fit_fx30.py`: with 27/32 the second scaler takes 5760 × 3840 from 0, 0 (one to one); with 1/1 it would cut to 16:9. The request block for this case is made by analogy with the 4K one.
-- **K16 / K17, `og57cp_fx30_v1`** (`build_ram_words_fx30.py og57cp`), five words:
+- **K16 / K17, `og57cp_fx30_v2`**, five words:
 
   | RAM | Stock → new | What |
   |---|---|---|
-  | `0x155d630` | 0 → 3 | scaler units: four (the split rule `0x46bdd4` = the A7 IV's `0x430d5c` reads it; table {1, 2, 4}) |
+  | `0x46be04` | `0221052c` → `02210128` | one instruction of the split rule (`0x46bdd4`, the A7 IV's `0x430d5c`): four scaler units for the full-frame 4K movie modes, as stock for every other mode |
   | `0x20b6c8c` | `0x20b8c88` → `0x20b8d60` | the memory manager's row of id 0x446 (row 241): the key list of id 0x498 (30,824,400-byte units) |
   | `0x20b6c88` | 0x446 → 0x43f | that row's id: the id the firmware asks for a large output plane |
   | `0x155d448` | 0x2d9 → 0x43f | the 4K size entry's buffer id |
   | `0x155d444` | 3840 × 2160 → 5760 × 3840 | the 4K size entry (the word L16 changes) |
 
   - The FX30's memory manager has the A7 IV's rows at the same indices (0x445 row 240, 0x446 row 241, 0x498 row 268), each 0x108180 higher. In its own allocator, with the change, 0x43f opens 30,824,400-byte units and the other movie buffers still open beside it.
+  - Until kit 1.1 (`og57cp_fx30_v1`) the first word was the unit-count setting itself, `0x155d630`, 0 → 3. The camera saves that byte (item 0x30072: stored at a switch-off, loaded at every start), so it outlived a battery pull, and with 3 the rule ends in its FATAL for modes that run on fewer units: S&Q HD 240 fps restarted a tester's FX30 (issue 31; the cause was found by jeromykovatana).
+  - **UC16, `units0_fx30_v1`**: that byte back to 0, only if it reads 3; the last step of `putback --57`, and `clear_5.7k_setting` alone. There is no UC17.
   - The setting's neighbours (`0x155d620`..`0x155d650`) read as zero in three dumps of a real FX30.
 - **K19 / K20, `ogfile57r300m1_fx30_v4`** (`build_og57.py --build fx30_601 --rate300 --m1all --meta`): 296 av-cam sites and 14 libmpr sites (10 instructions). M19 = `_v3`, the same without the nine MP4 size sites.
   - Both encoder cores (the fields of Sony's own two-core formats), unit-type row 3 = {0x477, 0x486, 0x474, 0x47a}, 300 Mbps figures from the dormant 5760 × 3240 format, Level 6.1, PredMode and MParam 3 → 1 in all 29 descriptors, the HEVC edit list at 0 (`0x11d5e4`).

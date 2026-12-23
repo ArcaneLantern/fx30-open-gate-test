@@ -117,7 +117,7 @@
     "apply",
     "--57"
    ],
-   "text": "5.7K, NOT RUN ON ANY FX30: a real 5760x3840 file of the same 5952x3968 sensor window, in XAVC S 4K at 24p (25p on PAL), about 300 Mbps on the 100M record settings, I and P pictures only (no B frames), MP4 headers at 5760x3840 (four steps from a cold boot, after the read-only check, in ONE USB session)."
+   "text": "5.7K, NOT RUN ON ANY FX30: a real 5760x3840 file of the same 5952x3968 sensor window, in XAVC S 4K at 24p (25p on PAL), about 300 Mbps on the 100M record settings, I and P pictures only (no B frames), MP4 headers at 5760x3840 (four steps from a cold boot, after the read-only check, in ONE USB session). New form of the output step since kit 1.1 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate apply 57 no meta",
@@ -126,7 +126,7 @@
     "--57",
     "--no-meta"
    ],
-   "text": "5.7K with the encoder step that leaves the MP4 headers at 3840x2160."
+   "text": "5.7K with the encoder step that leaves the MP4 headers at 3840x2160. New form of the output step since kit 1.1 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate putback 57",
@@ -135,6 +135,13 @@
     "--57"
    ],
    "text": "put the four 5.7K steps back to stock."
+  },
+  {
+   "name": "Clear the saved 5.7K setting",
+   "args": [
+    "clear-57k-setting"
+   ],
+   "text": "For a camera that ever had the 5.7K state from a kit before 1.1: that state set one byte that the camera SAVES, so taking the battery out does not clear it, and with it S&Q in HD at 240 fps restarted a tester's FX30. This runs the read-only check, then writes 0 only if the byte reads 3. Afterwards switch the camera off with the power switch and wait 10 seconds. Emulated; not yet run on a camera."
   },
   {
    "name": "Open gate putback",

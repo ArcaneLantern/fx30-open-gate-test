@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """FX30 (ILME-FX30) firmware 6.01: run one of the two READ-ONLY helper libraries, or one write step, and save what it reports.
 
   python fx30_run.py check --dry-run | --selftest
@@ -45,8 +46,8 @@ PINS = {"check": ("libJit_fx30_check.so", "6ebb1d807abee22521a20e9f199f61cfe90ec
         "dump": ("libJit_fx30_dump.so", "94ae0c8b3ca3d6ac5897e8e88fd6d4eecd4cf323fac88e16f9c64f512e470c0a"),
         # the 5.7K twin (2026-11-28): the same source with the 5.7K designs as its targets (helper_fx30/gen_fx30.py --57). A camera in the 5.7K
         # state is READY to these two; the ordinary pair calls its picture records and encoder sites OTHER.
-        "check57": ("libJit_fx30_check57.so", "1e34bebd6b828ae6dee3b18c5141722fb2b9719ca147317d56dade8068f00ac2"),
-        "dump57": ("libJit_fx30_dump57.so", "89462da53e9c40f94932273cb91d4c4347ad74076ad4bdf3c0b0d231d6e2dc8c")}
+        "check57": ("libJit_fx30_check57.so", "486cef53fb9902bbf2438497994a4f94c1fd0d1422b70fb4fa3ccaa4ad31a240"),
+        "dump57": ("libJit_fx30_dump57.so", "e2184a56be97e9142b1621e6a6c24e09ee2ed7b7428046a7031cb06bf95c8e73")}
 LEVELS = {"check": 101, "dump": 102, "check57": 103, "dump57": 104}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
 # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_fx30/build_fx30_write.sh).
 # They change the running camera's memory until a cold boot. They are run through fx30_apply.py, never by a launcher of the read-only kit.
@@ -98,15 +99,15 @@ WRITE_STEPS = {
     # gate's (5952x3968 from row 94, which records on FX30s); the first-stage scaler gives 5760x3840 instead of 4336x2438, the output is 5760x3840
     # one to one, and the encoder runs both cores at 300 Mbps on the 100M settings with I and P pictures only (no B pictures).
     #   K5/K6    og57n_fx30_v1: ogsq_fx30_v2 with the two picture records for a 5760x3840 first stage (everything else byte for byte the same)
-    #   K16/K17  og57cp_fx30_v1: four scaler units, a 30.8 MB output buffer id (0x43f), the output size 5760x3840; in L16's place
+    #   K16/K17  og57cp_fx30_v2: four scaler units (one instruction of the coprocessor's rule; nothing the camera saves), a 30.8 MB output buffer id (0x43f), the output size 5760x3840; in L16's place
     #   K19/K20  ogfile57r300m1_fx30_v4: the encoder and MP4 header side; M19 = v3, the same without the MP4 header sizes (put back by K20)
     "K5": ("libJit_fx30_K5.so", "d1df44b064e024e567c23758caa5b071b689a6606957798c2f744277a7d6e8f6",
            "apply the 5.7K sensor-side design og57n_fx30_v1 (the open-gate window 5952x3968 from row 94 as in L5, with picture records whose "
            "first-stage scaler gives 5760x3840)"),
     "K6": ("libJit_fx30_K6.so", "dedb331a8ed5ab046c62ec5353dcba80deb4ea088de123e19fe256041727cdfe", "put back the 5.7K sensor-side design og57n_fx30_v1"),
-    "K16": ("libJit_fx30_K16.so", "88f8b3b9a435a8a0f917cd7a58eccd4f30526bfe8bff8ee058d7b4643194e76c",
-            "apply the 5.7K output design og57cp_fx30_v1 (four scaler units, the 30.8 MB output buffer id 0x43f, output size 5760x3840: 5 words)"),
-    "K17": ("libJit_fx30_K17.so", "921d2cc32bb6358ab83b1f8eeede5680128c758bf6a8aa2b20d5cc19f4a8eaec", "put back the 5.7K output design og57cp_fx30_v1"),
+    "K16": ("libJit_fx30_K16.so", "2c17192bea003a215d2446227982886d13fe02bad03654a352f228e8641ccfd0",
+            "apply the 5.7K output design og57cp_fx30_v2 (four scaler units [one instruction of the coprocessor's rule; nothing the camera saves], the 30.8 MB output buffer id 0x43f, output size 5760x3840: 5 words)"),
+    "K17": ("libJit_fx30_K17.so", "3a1c73390e69370f7478140a40dcaefd4d63781be0b4527df81c1ece26c62d7f", "put back the 5.7K output design og57cp_fx30_v2"),
     "K19": ("libJit_fx30_K19.so", "8a920382cf960b7af65db07e624612d6a368e49cefbc47dffa370d10a07068ef",
             "apply the 5.7K encoder-side design ogfile57r300m1_fx30_v4 (two encoder cores, 300 Mbps on the 100M settings, no B pictures, the MP4 "
             "headers say 5760x3840: 296 + 14 sites)"),
@@ -134,14 +135,32 @@ WRITE_STEPS = {
     "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
             "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
 }
+# 2026-12-23, THE SAVED 5.7K SETTING. Until kit 1.1 the step K16 set byte 0x155d630 to 3 (how many scaler units the camera uses). The camera saves that byte at a
+# switch-off (item 0x30072) and loads it at every start, so it outlived a battery pull, and with 3 the rule that reads it (0x46bdd4) ends in its FATAL for modes
+# that run on fewer units. K16 now changes one instruction of that rule (0x46be04) and leaves the byte alone; UC16 puts the byte back to the camera's own 0,
+# only if it reads 3. There is no UC17: it would write the 3. Emulated only.
+WRITE_STEPS["UC16"] = ("libJit_fx30_UC16.so", "8676305ce19b376e2cbc0463848f37f4a962a8dc5e68f124f8b29285e061b250",
+                       "the saved scaler unit-count setting back to the camera's own 0, if a kit before 1.1 left it at 3 (units0_fx30_v1)")
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "I": 1800}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "I": 1800}[k[0]] + int(k[1:]) for k in WRITE_STEPS if k != "UC16"})
+LEVELS["UC16"] = 2616
+
+
+def step_level(k):
+    """The helper level of a step's library: the digits after its letters (K16: 16, UC16: 16)."""
+    return k.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x880", "0x890", "0x8c0", "0x8d0")
 # Libraries this kit published before and no longer runs (kit v1, 2026-11-26). With PINS they are the files a run may delete from the camera's
 # service partition when an earlier session left one behind (R.KNOWN_LIBS, as in fx3_run.py: a cut-off session leaves its library on that
 # partition, which is flash and survives a cold boot, and every later run then stopped at "a file is already there").
 EARLIER_LIBS = {
+    "88f8b3b9a435a8a0f917cd7a58eccd4f30526bfe8bff8ee058d7b4643194e76c": "step K16 of a kit before 1.1",
+    "921d2cc32bb6358ab83b1f8eeede5680128c758bf6a8aa2b20d5cc19f4a8eaec": "step K17 of a kit before 1.1",
+    "1e34bebd6b828ae6dee3b18c5141722fb2b9719ca147317d56dade8068f00ac2": "the 5.7K read-only check of a kit before 1.1",
+    "89462da53e9c40f94932273cb91d4c4347ad74076ad4bdf3c0b0d231d6e2dc8c": "the 5.7K read-only dump of a kit before 1.1",
     "047b4401842b8066cb49f3821a70d05ffc03e24bfac96e4575a80570bac9cbad": "kit v1's L5 (ogsq_fx30_v1)",
     "7fa24bf0656168b143e0d60586b1ece69c41cf1574c94735fe543d3fcb0f086e": "kit v1's L6 (put back of ogsq_fx30_v1)",
     "a7d488117048de5070d8f291fa87750a2f576ad659e90d401e8cb95b96a6260a": "kit v1's read-only check (fx30read_v1)",
@@ -179,7 +198,7 @@ def write_result(data):
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems, notes = split_problems(lines)
     variant = pick("the stored records are the ")
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % step_level(WHICH)),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "READY", "APPLIED"),
@@ -461,7 +480,7 @@ def run_helper(data):
         last = ("== level 15 verdict: READY: all guards and sites stock (canned)" if WHICH == "E15"
                 else "== level 18 verdict: READY: every guard is as in the file and every site holds the stock bytes (canned)" if WHICH in ("F18", "V18")
                 else "DONE: every site holds the target bytes (canned)")
-        text = "readcheck 1 level %s\neuid 0\n== level %s\n%s\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:], last)
+        text = "readcheck 1 level %s\neuid 0\n== level %s\n%s\n== done, bytes written before this line: 0\n" % (step_level(WHICH), step_level(WHICH), last)
         return text.encode(), "canned"
     try:
         import emu_fx30
@@ -576,7 +595,7 @@ def selftest(lib):
     s, sim, stopped = R.simulate(lib, R.body_remove_only, files={lp: b"someone else's"})
     check(stopped and D not in R.sent(s) and lp in sim.fs, "--remove-only: leaves a file that is none of this kit's")
     check(set(EARLIER_LIBS) <= set(R.KNOWN_LIBS) and all(sha in R.KNOWN_LIBS for _, sha in PINS.values()) and not set(EARLIER_LIBS) & {sha for _, sha in PINS.values()},
-          "every library of this kit, current (%d) and of kit v1 (%d), is one a run may delete" % (len(PINS), len(EARLIER_LIBS)))
+          "every library of this kit, current (%d) and earlier (%d), is one a run may delete" % (len(PINS), len(EARLIER_LIBS)))
     check(len(R.refusals(lib)) == 15, "the guard refuses the 15 listed packets (changed library, other paths, backup, flash and debug writes ...)")
     check(split_problems(["!! truncated at 2048 bytes", "!! read failed -21", "!! read failed; nothing is written", "!! read failed -5", "ok"])
           == (["!! read failed; nothing is written", "!! read failed -5"], ["!! truncated at 2048 bytes", "!! read failed -21"]),
@@ -688,7 +707,7 @@ def main():
     ap.add_argument("--remove-library", metavar="SHA256", help="a libJit.so left on the camera's service partition that is none of this kit's: delete it first, "
                                                                "only if its SHA-256 is this (a library of this kit, v1 or v2, is deleted without being named)")
     ap.add_argument("--firmware-shown")
-    ap.add_argument("--writes-memory", action="store_true", help="needed for a write step (L5, L6, B5, B6, L16, L17, L19, L20, N19, S16, S17, P29, P30, K5, K6, K16, K17, K19, K20, M19): it changes the running camera's memory")
+    ap.add_argument("--writes-memory", action="store_true", help="needed for a write step (L5, L6, B5, B6, L16, L17, L19, L20, N19, S16, S17, P29, P30, K5, K6, K16, K17, UC16, K19, K20, M19): it changes the running camera's memory")
     a = ap.parse_args()
     if a.which in WRITE_STEPS and a.go and not (a.dry_run or a.selftest) and not a.writes_memory:
         raise SystemExit("%s is a write step: %s. It needs --writes-memory as well. Use fx30_apply.py. Nothing was sent." % (a.which, WRITE_STEPS[a.which][2]))

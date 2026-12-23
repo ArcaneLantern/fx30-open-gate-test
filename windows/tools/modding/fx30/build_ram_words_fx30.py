@@ -185,6 +185,8 @@ def main():
 
 
 
+# 2026-12-23: the kit no longer uses what this part writes. og57cp_fx30_v2 (modding/designs) leaves the unit-count setting alone, because the camera
+# saves it, and changes one instruction of the split rule instead: 0x46be04, 0221052c -> 02210128. Its other words are the ones below.
 # og57cp_fx30_v1 (2026-11-28, the FX30's 5.7K step): the A7 IV's og57cp_v3 (F906: the real 5760x3840 file) at the FX30's addresses.
 #   - unit-count setting: the FX30's split rule is the A7 IV's 0x430d5c at 0x46bdd4 (match_thumb, one hit); at 0x46be1a it loads
 #     `movw/movt 0x155d620; ldrb r2, [r2, #0x10]` (A7 IV 0x143c9a8 + 0x10) and takes {1, 2, 4} from the table at 0x46be80: byte 0x155d630.

@@ -106,7 +106,7 @@ def main():
         res["cases"][name] = {"fx30": e, "a7iv_same_case_7008_wide": {k: a[k] for k in ("start", "size", "pixel_aspect_q12")}}
         print(f"{name:58} FX30 takes {e['size']} from {e['start']} (pixel aspect {e['pixel_aspect_q12']}) {e['error'] or ''}"
               f" | A7 IV {a['size']} from {a['start']}")
-    # 2026-11-28, the 5.7K step (og57n_fx30_v1 + og57cp_fx30_v1): the first stage gives 5760 x 3840 and the output size word says 5760 x 3840. The
+    # 2026-11-28, the 5.7K step (og57n_fx30_v1 + og57cp_fx30_v2): the first stage gives 5760 x 3840 and the output size word says 5760 x 3840. The
     # input block for it is made by analogy with the 4K one (the halves 2880 wide), not read from a camera or from the set-up's emulation.
     for name, pa in (("5.7K: front end 5760x3840, output 5760x3840, ratio 27/32 (og57n_fx30_v1)", (1, 1, 27, 32)),
                      ("5.7K: front end 5760x3840, output 5760x3840, ratio 1/1", (1, 1, 1, 1))):

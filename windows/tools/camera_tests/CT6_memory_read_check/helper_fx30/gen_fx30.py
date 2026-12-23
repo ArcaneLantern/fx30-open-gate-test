@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """Write fx30_expected.h for fx30read.c from the FX30 6.01 files and the port designs (FX30 port, 2026-11-26).
 
   C:\\Python313\\python.exe -B gen_fx30.py
@@ -16,7 +17,7 @@ camera except the addresses listed at the top of this file.
 Also writes fx30_expected.json (what the PC checks against) and fx30_reference.json (what the PC needs to read a dump). Read-only on the inputs.
 
   C:\\Python313\\python.exe -B gen_fx30.py --57      (2026-11-28) the 5.7K twin: fx30_expected57.h / .json and fx30_reference57.json, with the 5.7K designs
-  as the targets (og57n_fx30_v1, og57cp_fx30_v1, ogfile57r300m1_fx30_v4). The same source builds a second pair of libraries from it (build_fx30.sh
+  as the targets (og57n_fx30_v1, og57cp_fx30_v2, ogfile57r300m1_fx30_v4). The same source builds a second pair of libraries from it (build_fx30.sh
   check57 | dump57), so a camera in the 5.7K state reads as READY; the ordinary pair calls its records and encoder sites OTHER. No variant-B
   alternates there (the 5.7K state uses the default sensor cells).
 """
@@ -53,7 +54,7 @@ SIZE_TABLE = 0x155D40C
 DESIGNS = ("ogsq_fx30_v2", "outsz2560_fx30_v1", "ogfile2560_hs_s_fx30_v2", "lcd32dsq_fx30_v1", "avdec8k_fx30_v1")
 VARIANT_B = "ogsq_fx30_v2b"
 if K57:
-    DESIGNS = ("og57n_fx30_v1", "og57cp_fx30_v1", "ogfile57r300m1_fx30_v4", "lcd32dsq_fx30_v1", "avdec8k_fx30_v1")
+    DESIGNS = ("og57n_fx30_v1", "og57cp_fx30_v2", "ogfile57r300m1_fx30_v4", "lcd32dsq_fx30_v1", "avdec8k_fx30_v1")
 UNIT, DESC, DSIZE, CLIP, NDESC = 0x3926B8, 0x392758, 0x90, 0x39061C, 689    # build_ogfile.OTHER_BUILDS["fx30_601"] (FX30_PORT_ENCODER.md)
 # The pages the dump reads beyond the display pages (taken from the screen design's sites and guards below, one page each):
 DUMP_FIXED = (("shadow", 0x1123000, 2), ("matrix", 0x1038000, 2), ("sizetable", 0x155D000, 1), ("records", 0x20D9000, 3),

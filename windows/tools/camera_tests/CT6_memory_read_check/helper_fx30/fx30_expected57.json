@@ -102,7 +102,7 @@
   },
   {
    "name": "outsize0",
-   "address": "0x155d630",
+   "address": "0x46be04",
    "length": 4,
    "soft": 1
   },
@@ -132,36 +132,42 @@
   },
   {
    "name": "outsize_guard0",
-   "address": "0x155d628",
-   "length": 8,
+   "address": "0x46bdf4",
+   "length": 16,
    "soft": 1
   },
   {
    "name": "outsize_guard1",
-   "address": "0x155d634",
-   "length": 4,
+   "address": "0x46be08",
+   "length": 16,
    "soft": 1
   },
   {
    "name": "outsize_guard2",
+   "address": "0x46be18",
+   "length": 16,
+   "soft": 1
+  },
+  {
+   "name": "outsize_guard3",
    "address": "0x20b6c80",
    "length": 8,
    "soft": 1
   },
   {
-   "name": "outsize_guard3",
+   "name": "outsize_guard4",
    "address": "0x20b6d60",
    "length": 8,
    "soft": 1
   },
   {
-   "name": "outsize_guard4",
+   "name": "outsize_guard5",
    "address": "0x20b8d60",
    "length": 8,
    "soft": 1
   },
   {
-   "name": "outsize_guard5",
+   "name": "outsize_guard6",
    "address": "0x155d43c",
    "length": 8,
    "soft": 1
@@ -425,7 +431,7 @@
  "designs": {
   "og57n_fx30_v1": "ce12b28dd774be9e7dc4530f108666d8b1a19902de6fa81842be17e895a1b0e3",
   "ogsq_fx30_v2b": "677a54af761c355990b32a1e6dcd82552a2920751c5d6296ee2486ced9d38156",
-  "og57cp_fx30_v1": "632e0eb2660a10420990b1169db2773546926402fb9b27648ccd77cedf94f854",
+  "og57cp_fx30_v2": "d1ae4ff60acfb74049fa972ea18a4b07e0810961a64994de197d2a01645638c5",
   "ogfile57r300m1_fx30_v4": "b6227a73f0df44382baebb1829f5acfac1d3be4a9cb13e4362e9d91f47f8ad01",
   "lcd32dsq_fx30_v1": "eade67d0b81afdad907e9289dfa7567a076bc7fcb9ee7cfea59305b47178df82",
   "avdec8k_fx30_v1": "081186bc018bf340b925a4d12344917ee2d8c79f3f183e3e471ceed11352bf96"

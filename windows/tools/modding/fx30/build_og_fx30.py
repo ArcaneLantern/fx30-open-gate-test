@@ -6,7 +6,7 @@ first camera runs).
 --og57n writes design og57n_fx30_v1 instead (2026-11-28, the FX30's 5.7K step): ogsq_fx30_v2 with the first-stage scaler's picture at 5760 x 3840
 instead of 4336 x 2438 (the A7 IV's og57n_v1, F906: the real 5.7K file). The sensor's registers, every table cell and the five stored records
 (with 27/32, as the A7 IV's og57n keeps it) are ogsq_fx30_v2's, byte for byte (asserted); only the two picture records differ. The window is
-5952 x 3968, so the first scaler reduces by 0.968 in both directions: 5760 x 3840 real rows and columns. It goes with og57cp_fx30_v1 (output
+5952 x 3968, so the first scaler reduces by 0.968 in both directions: 5760 x 3840 real rows and columns. It goes with og57cp_fx30_v2 (output
 size and buffers) and ogfile57r300m1_fx30_v4 (encoder).
 
 --variant-b writes design ogsq_fx30_v2b instead: ogsq_fx30_v2 with the two values a tester reported clean colour with (repo issue 1), for an
@@ -414,7 +414,7 @@ def main():
                     + ("reduced to a 5760 x 3840 front end (real 5.7K rows and columns), vertical sampling ratio 27/32 as ogsq_fx30_v2" if OG57N else
                        "squeezed into the stock 4336 x 2438 front end, vertical sampling ratio 27/32"),
            **({"variant_of": {"design": "ogsq_fx30_v2", "what": "only the two picture records differ: the first-stage scaler's picture is 5760 x 3840 "
-                              "(the A7 IV's og57n_v1 on the FX30's records); goes with og57cp_fx30_v1 and ogfile57r300m1_fx30_v4"}} if OG57N else {}),
+                              "(the A7 IV's og57n_v1 on the FX30's records); goes with og57cp_fx30_v2 and ogfile57r300m1_fx30_v4"}} if OG57N else {}),
            **({"variant_of": {"design": "ogsq_fx30_v2", "what": "LC +12 (first phase-detect row) = window row + 51 = %d instead of 25 + 48 k = %d, "
                               "read-out length %d instead of %d: the two values of the repo's issue 1; everything else is v2's"
                               % (sfacts["first_pdaf_row"], 25 + 48 * sfacts["first_block"], sfacts["readout_length"], (NEW_H + 12) // 2 + 24)}} if VARIANT_B else {}),

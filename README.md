@@ -2,6 +2,8 @@
 
 <p><b>The 4K open gate of this kit (v2) records on FX30s. New on 2026-11-28: a 5.7K state (5760 × 3840, about 300 Mbps, no B frames), which has not run on any camera yet.</b> Kit v1 did not work: the cause was found and fixed in v2 (see "What v1 got wrong"). The kit brings the open gate that works on the A7 IV, A7S III and FX3 to the Sony FX30 (ILME-FX30) firmware 6.01. It is meant to record a true 3840 × 2560 picture of the 3:2 area of the FX30's 6K read-out, in XAVC S 4K and XAVC HS 4K at 23.98p (25p on a PAL camera), with MP4 headers that say 3840 × 2560. It also shows the whole picture at 3:2 on the rear screen and sets the FX30's own De-Squeeze Display for it. The patch only writes to the camera's memory: a battery pull removes it.</p>
 
+**If you used 5.7K from a kit before 1.1, clear one setting the camera saved** (taking the battery out does not): see "The saved 5.7K setting" below. With it left behind, S&Q in HD at 240 fps restarted a tester's FX30.
+
 **What testers have reported with v2** (the repo's issues, 2026-11-26/27; NTSC and PAL, firmware 6.01, default sensor variant A):
 
 - **XAVC S 4K at 23.98p and 25p records the whole 3840 × 2560 picture** with right colours and levels; the closing dump says the sensor is programmed for 3968 rows from row 94 and AGREE. Nobody needed variant B.
@@ -57,7 +59,8 @@ The cause, read from a tester's dump and confirmed in the firmware: the FX30 set
 | `open_gate_switch_to_a.cmd` | **A/B test:** changes the sensor step back from variant B to the default | **Yes: memory only** |
 | `open_gate_apply_57.cmd` | **5.7K, NOT RUN ON ANY FX30:** a real 5760 × 3840 file, about 300 Mbps on the 100M record settings, no B frames, MP4 headers at 5760 × 3840 (see "5.7K") | **Yes: memory only** |
 | `open_gate_apply_57_no_meta.cmd` | 5.7K with the MP4 headers left at 3840 × 2160 | **Yes: memory only** |
-| `open_gate_putback_57.cmd` | Puts the four 5.7K steps back | Yes: memory only |
+| `open_gate_putback_57.cmd` | Puts the four 5.7K steps back, then clears the setting that the 5.7K step of kits before 1.1 left behind | Yes: memory only |
+| `clear_5.7k_setting.cmd` | **For a camera that had 5.7K from a kit before 1.1:** the read-only check, then one step that writes one saved byte back to 0, only if it reads 3. Then switch off with the power switch (see "The saved 5.7K setting"). Emulated only | **Yes: one byte, and the camera saves the 0 itself when it is switched off** |
 | `dump_info_57.cmd` | The debug dump for a camera in the 5.7K state (the ordinary dump calls that state NOT READY) | No |
 | `open_gate_putback.cmd` | Puts the four steps back (it finds which sensor variant or state is in memory) | Yes: memory only |
 | `screen_putback.cmd` | Puts the screen step back | Yes: memory only |
@@ -276,6 +279,27 @@ I do not know that B is right; it does not follow the firmware's own rule. It is
 **To remove only the screen step:** set STILL and run `windows/screen_putback.cmd`.
 
 **The optional playback step** (`playback_fix_apply.cmd`, after an apply or on its own; NOT RUN ON ANY CAMERA): it makes the camera open playback with the A7 IV's 7690 × 4320 channel, which the A7 IV uses to play the same clips. It changes four instructions and one table word of the camera's AV program; its library refuses unless the processors' caches can be made to fetch the new instructions. Then: open an ordinary 16:9 clip first, then ONE open-gate clip. If it says "Unable to display", do not try again: leave playback and report. `playback_fix_putback.cmd` or a battery pull removes it.
+
+## The saved 5.7K setting: clear it once (kit 1.1)
+
+**If this camera ever had 5.7K from a kit before 1.1, do this once:**
+
+1. Take the battery out for 10 seconds, put it back, and switch on with the dial on stills.
+2. Run `windows/clear_5.7k_setting.cmd` or `macos/clear_5.7k_setting.command` (in the desktop window it is "Clear the saved 5.7K setting").
+3. When it is done, unplug USB and switch the camera off **with the power switch**. Wait 10 seconds.
+4. To check: take the battery out for 10 seconds, switch on, and run it once more. It must say "nothing to do".
+
+**Why.** The 5.7K step in earlier kits set one byte that tells the camera how many scaler units to use. The camera saves that byte when you switch it off and loads it at every start, so **taking the battery out does not clear it**. With it left behind, a picture mode that runs on fewer scaler units can restart the camera: on a tester's FX30, **S&Q in HD at 240 fps** did ([the report](https://github.com/ArcaneLantern/fx30-open-gate-test/issues/31)). Setting the byte to 0 over USB and switching off with the power switch cured that FX30 on 17 December 2026.
+
+**What changed in kit 1.1.** The step now changes one instruction of the camera's own rule in memory instead, and writes nothing that the camera saves: taking the battery out undoes all of it. The clearing step writes 0 only if the byte reads 3, and nothing in any other case.
+
+**Emulated only.** Neither the new form of the step nor the clearing step has run on a camera yet. The earlier form of the 5.7K step recorded clips on the FX30 of [the report](https://github.com/ArcaneLantern/fx30-open-gate-test/issues/31). If a recording fails or the picture is wrong with kit 1.1, please say so and send the session folder.
+
+`open_gate_putback_57` ends with the same clearing step, so it also undoes the step of an earlier kit. This kit has no Linux launchers, because its USB part supports Windows, macOS and Android only.
+
+**The phone app is older than this change.** `android/FX30-OpenGate.apk` still uses the earlier step for the sizes above 4K and cannot clear the setting. Until a new app is published, use the computer launchers for those sizes, and clear the setting from a computer if you have used the app for them.
+
+The cause was found by [jeromykovatana](https://github.com/jeromykovatana).
 
 ## External flash with the electronic shutter (new test, 2026-11-27, NOT RUN ON ANY CAMERA)
 

@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """Run the built FX30 6.01 write libraries (build_fx30_write.sh) in Unicorn against a model camera. Offline; no camera. (FX30 port, 2026-11-26)
 
   C:\\Python313\\python.exe -B emu_fx30_write.py
@@ -392,9 +393,9 @@ def main():
     # ---- L16 / L17 (output size) and S16 / S17 (screen words)
     t_, srows, _ = emu_size_table.table("fx30_601")
 
-    # RAM the model camera holds beside the size table: the memory manager's id rows and key list that og57cp_fx30_v1 names (its sites' old bytes
+    # RAM the model camera holds beside the size table: the memory manager's id rows and key list that og57cp_fx30_v2 names (its sites' old bytes
     # and its guards: the FX30's own values, from its DMM set-up run in build/build_ram_words_fx30.py og57cp); the unit-count setting is zero
-    d57cp = design("og57cp_fx30_v1")
+    d57cp = design("og57cp_fx30_v2")
     ram57 = [(int(x["ram_address"], 16), bytes.fromhex(x["old"])) for x in d57cp["sites"]] + [(int(g["ram_address"], 16), bytes.fromhex(g["bytes"])) for g in d57cp["guards"]]
 
     def words_mem():
@@ -405,7 +406,7 @@ def main():
             m.write(a, b)
         return m
     w_all = {}
-    for name, s_apply, s_back in (("outsz2560_fx30_v1", "L16", "L17"), ("lcd32dsq_fx30_v1", "S16", "S17"), ("og57cp_fx30_v1", "K16", "K17")):
+    for name, s_apply, s_back in (("outsz2560_fx30_v1", "L16", "L17"), ("lcd32dsq_fx30_v1", "S16", "S17"), ("og57cp_fx30_v2", "K16", "K17")):
         dw = design(name)
         w_allowed = {}
         for s in dw["sites"]:
@@ -459,9 +460,13 @@ def main():
     al_k, lib_k, back_k = w_all["K16"]
     mem = words_mem()
     r, t = go(lib_k, mem, al_k)
-    ok(not r.bad and struct.unpack("<HHI", mem.read(0x155D444, 8)) == (5760, 3840, 0x43F) and mem.read(0x155D630, 4) == b"\x03\0\0\0"
+    ok(not r.bad and struct.unpack("<HHI", mem.read(0x155D444, 8)) == (5760, 3840, 0x43F) and mem.read(0x155D630, 4) == bytes(4) and mem.read(0x46BE04, 4).hex() == "02210128"
        and struct.unpack("<II", mem.read(0x20B6C88, 8)) == (0x43F, 0x20B8D60) and r.n_writes == 5,
-       "K16: the size table says 5760x3840 with buffer id 0x43f, the unit-count setting is 3 (four units), the row of id 0x446 is id 0x43f with id 0x498's key list")
+       "K16: the size table says 5760x3840 with buffer id 0x43f, the split rule's instruction gives four units and the saved unit-count setting is still 0, the row of id 0x446 is id 0x43f with id 0x498's key list")
+    # ---- 2026-12-23: the unit-count byte that the camera saves: K16 leaves it alone, the clear step UC16 puts 0 back for a 3
+    import emu_saved57
+    emu_saved57.cases(ok, go, words_mem, image, 0x155D630, ("UC16 (units0_fx30_v1)", design("units0_fx30_v1"), lib("UC16")),
+                      [("K16 / K17 (og57cp_fx30_v2)", design("og57cp_fx30_v2"), lib_k, back_k)])
     for lose in (2, 3, 5):
         mem = words_mem()
         before = mem.snapshot()

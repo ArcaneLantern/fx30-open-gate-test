@@ -48,7 +48,7 @@ for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile2560_hs_s_fx30_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx30_N$L.so"
 done
 # 5.7K (2026-11-28): the A7 IV's real 5760x3840 state on the FX30. K5/K6 = og57n_fx30_v1 (ogsq_fx30_v2 with the first-stage picture at
-# 5760x3840; the same five stored records, NTSC or PAL); K16/K17 = og57cp_fx30_v1 (four scaler units, the 0x43f output buffer, the output size
+# 5760x3840; the same five stored records, NTSC or PAL); K16/K17 = og57cp_fx30_v2 (four scaler units, the 0x43f output buffer, the output size
 # 5760x3840), in L16's place; K19/K20 = ogfile57r300m1_fx30_v4 (two encoder cores, 300 Mbps on the 100M settings, I and P pictures only, the
 # HEVC edit list at 0, the MP4 headers at 5760x3840); M19 = ogfile57r300m1_fx30_v3 (the same without the MP4 size: --no-meta; put back by K20).
 for L in 5 6; do
@@ -56,8 +56,11 @@ for L in 5 6; do
     readcheck.c "$SEN" -o "$H/libJit_fx30_K$L.so"
 done
 for L in 16 17; do
-  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_og57cp_fx30_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx30_K$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_og57cp_fx30_v2.h"' readcheck.c "$SEN" -o "$H/libJit_fx30_K$L.so"
 done
+# UC16 (2026-12-23): units0_fx30_v1, the saved unit-count setting 0x155d630 from the 3 that K16 wrote until kit 1.1 back to the camera's own 0. Level 16
+# only: a level 17 of it would write the 3.
+"${CC[@]}" -DLEVEL=16 '-DWORDS_H="expected_words_units0_fx30_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx30_UC16.so"
 for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile57r300m1_fx30_v4.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx30_K$L.so"
 done
@@ -90,5 +93,5 @@ if [ "$MODE" = "--only-ddxbase" ]; then
 elif [ "$MODE" = "--only-ibisroll" ]; then
   for N in I16 I17; do echo "$(hash_file libJit_fx30_$N.so) $(wc -c < libJit_fx30_$N.so | tr -d ' ') $N"; done
 else
-  for N in L5 L6 B5 B6 L16 L17 L19 L20 N19 N20 S16 S17 P29 P30 K5 K6 K16 K17 K19 K20 M19 E15 D16 D17 E16 E17 I16 I17; do echo "$(hash_file libJit_fx30_$N.so) $(wc -c < libJit_fx30_$N.so | tr -d ' ') $N"; done
+  for N in L5 L6 B5 B6 L16 L17 L19 L20 N19 N20 S16 S17 P29 P30 K5 K6 K16 K17 UC16 K19 K20 M19 E15 D16 D17 E16 E17 I16 I17; do echo "$(hash_file libJit_fx30_$N.so) $(wc -c < libJit_fx30_$N.so | tr -d ' ') $N"; done
 fi

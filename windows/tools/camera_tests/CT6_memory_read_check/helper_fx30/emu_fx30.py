@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """Run the built FX30 read-only helper in Unicorn against a model camera. Offline; no camera. (FX30 port, 2026-11-26)
 
   C:/Python313/python.exe -B emu_fx30.py [--show]
@@ -112,11 +113,11 @@ def set_mode(cp, index):
         a += MROW
 
 
-K57 = {"sensor": "og57n_fx30_v1", "out": "og57cp_fx30_v1", "enc": "ogfile57r300m1_fx30_v4"}      # the 5.7K state's designs, as model() arguments
+K57 = {"sensor": "og57n_fx30_v1", "out": "og57cp_fx30_v2", "enc": "ogfile57r300m1_fx30_v4"}      # the 5.7K state's designs, as model() arguments
 
 
 def model(build="fx30_601", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_fx30_v2", system="ntsc",
-          sensor="ogsq_fx30_v2", movie=False, out="outsz2560_fx30_v1"):
+          sensor="ogsq_fx30_v2", movie=False, out="outsz2560_fx30_v1", left=False):
     cp = bytearray(ex(build, "nflasha8/cpapp-b.bin"))
     av = bytearray(ex(build, "nflasha3/av-cam.bin"))
     libs = {n: ex(build, "nflasha15/lib" + n) for n in ("/libmpr.so", "/libsencore.so", "/libJiritsu.so")}
@@ -135,6 +136,8 @@ def model(build="fx30_601", applied=False, screen=True, reserve=True, exists=Fal
             ram[int(g["ram_address"], 16)] = bytes.fromhex(g["bytes"])
         for s in oz["sites"]:
             ram[int(s["ram_address"], 16)] = bytes.fromhex(s["new" if applied else "old"])
+        if left:                                 # the saved unit-count setting as the 5.7K step of a kit before 1.1 left it
+            ram[0x155D630] = b"\3"
     if applied:
         for p in og["patches"]:
             a, new = int(p["addr"], 16), bytes.fromhex(p["new"])
@@ -187,6 +190,7 @@ def main():
                                ("v1-applied", {"applied": True, "movie": True, "sensor": "ogsq_fx30_v1"}, ("VERDICT NOT READY", "OTHER")),
                                ("no-screen", {"applied": True, "screen": False}, ("VERDICT READY", "TARGET")),
                                ("no-meta", {"applied": True, "enc": "ogfile2560_hs_s_fx30_v1"}, ("VERDICT READY", "TARGET")),
+                               ("left-over", {"left": True}, ("VERDICT READY", "STOCK")),
                                ("fx3", {"build": "fx3_702"}, ("VERDICT NOT READY", "DIFFERS from the 6.01 update")),
                                ("fx2", {"build": "fx2_101"}, ("VERDICT NOT READY", "DIFFERS from the 6.01 update")),
                                ("a7iv", {"build": "a7iv_602"}, ("VERDICT NOT READY", "DIFFERS from the 6.01 update")),
@@ -206,7 +210,7 @@ def main():
                 problems += ["missing %r" % w for w in want if w not in text]
                 if "== done" not in text:
                     problems.append("result not complete")
-                if case in ("stock", "movie") and ("OTHER" in text.replace("OTHER (not counted", "") or "DIFFERS" in text or "!!" in text.split("== identity")[1]):
+                if case in ("stock", "movie", "left-over") and ("OTHER" in text.replace("OTHER (not counted", "") or "DIFFERS" in text or "!!" in text.split("== identity")[1]):
                     problems.append("a stock camera is not reported as all stock")
                 if case == "stock-pal":
                     recs = [ln for ln in text.split("\n") if ln.startswith("site stored_record_")]
@@ -249,7 +253,7 @@ def main():
     f57 = json.loads((HERE / "fx30_expected57.json").read_text(encoding="utf8"))
     for which in ("check57", "dump57"):
         lib = (HERE / f"libJit_fx30_{which}.so").read_bytes()
-        for case, kw, verdict in (("stock", {}, "VERDICT READY"), ("stock-movie", {"movie": True}, "VERDICT READY"),
+        for case, kw, verdict in (("stock", {}, "VERDICT READY"), ("stock-movie", {"movie": True}, "VERDICT READY"), ("left-over", {"left": True}, "VERDICT READY"),
                                   ("5.7K applied", dict(K57, applied=True, movie=True), "VERDICT READY"),
                                   ("5.7K applied (PAL)", dict(K57, applied=True, movie=True, system="pal"), "VERDICT READY"),
                                   ("4K applied", {"applied": True, "movie": True}, "VERDICT NOT READY")):
@@ -265,7 +269,7 @@ def main():
                 problems.append("verdict or header: %r" % lines[0][:60])
             if len(av) != f57["av_sites"] or len(lm) != f57["lm_sites"] or len(st) != len(f57["cp_sites"]):
                 problems.append("site counts %d %d %d" % (len(av), len(lm), len(st)))
-            want = {"stock": "STOCK", "stock-movie": "STOCK"}.get(case, "TARGET")
+            want = {"stock": "STOCK", "stock-movie": "STOCK", "left-over": "STOCK"}.get(case, "TARGET")
             if case != "4K applied":
                 hard = [k for k in ("record_left", "record_right", "crop", "window", "pdaf", "lc", "readout", "geometry", "sensor_window") if st.get(k) != want]
                 if hard or set(av) != {want} or set(lm) != {want} or (want == "TARGET" and not all(st.get("outsize%d" % k) == "TARGET" for k in range(5))):

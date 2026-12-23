@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """FX30 (ILME-FX30) firmware 6.01: apply, or put back, the open-gate state in the camera's MEMORY.
 
   python fx30_apply.py apply    [--no-screen] [--no-meta] [--variant-b] [--ddxbase] [--dry-run]
@@ -10,6 +11,9 @@
   python fx30_apply.py flash | flash-putback | flash-check  [--dry-run]   (NOT RUN ON ANY CAMERA: an external flash with the electronic shutter)
   python fx30_apply.py cardspeed | cardspeed-putback | cardspeed-check  [--dry-run]   (NOT RUN ON ANY CAMERA: no card-speed check, e.g. V90 for S-I)
   python fx30_apply.py ddxbase | ddxbase-putback | ddxbase-check  [--dry-run]   (OFFLINE-EMULATED ONLY, NOT YET RUN ON A PHYSICAL FX30: open-gate dead/hot-pixel fix)
+  python fx30_apply.py clear-57k-setting  [--dry-run]                 (2026-12-23) clear the scaler unit-count setting that the 5.7K step of kits before 1.1
+                 left behind: the read-only check, then UC16, which writes 0 only if the byte reads 3. The camera SAVES that setting (a battery pull does not
+                 clear it): switch off with the power switch afterwards. The put back of the 5.7K state ends with the same step
   every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
 
 ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
@@ -73,12 +77,12 @@ the sensor, shown at 3:2 on the rear screen. How it is built (modding/FX30_PORT.
   5.7K (apply --57; added 2026-11-28, NOT RUN ON ANY FX30): the A7 IV's real 5760x3840 state on the FX30. The sensor window is the 4K open
            gate's (5952x3968 from row 94, which records on FX30s). What differs from the 4K apply:
              K5   the two picture records: the first-stage scaler gives 5760x3840 instead of 4336x2438 (real 5.7K rows and columns);
-             K16  four scaler units, a 30.8 MB output buffer, the output size 5760x3840 (in L16's place);
+             K16  four scaler units (since kit 1.1 one instruction, not the setting that the camera saves), a 30.8 MB output buffer, the output size 5760x3840 (in L16's place);
              K19  the encoder on both cores, 300 Mbps on the 100M record settings, I and P pictures only (no B pictures), and MP4 headers
                   that say 5760x3840 (M19 with --no-meta: the headers keep 3840x2160);
              S16  the same screen step.
-           It is a state of its own: start from a cold boot, not from an applied 4K open gate. putback --57 runs S17, K20, K17, K6; a plain
-           putback finds the 5.7K steps too (each 4K put back that wrote nothing is followed by its 5.7K twin). The closing session reads
+           It is a state of its own: start from a cold boot, not from an applied 4K open gate. putback --57 runs S17, K20, K17, K6 and UC16; a plain
+           putback finds the 5.7K steps too (each 4K put back that wrote nothing is followed by its 5.7K twin, and UC16 ends the run if K17 ran). The closing session reads
            with the 5.7K twin of the dump (dump57), to which this state is READY.
   VARIANT B of the sensor step (an A/B test; apply --variant-b, or switch-to-b after a normal apply): ogsq_fx30_v2b is ogsq_fx30_v2 with the
            two values a tester reported clean colour with (repo issue 1): first phase-detect row = window row + 51 = 145 instead of 121,
@@ -136,6 +140,25 @@ VARIANT_B = {"L5": "B5", "L6": "B6"}             # --variant-b: the sensor step 
 K57 = {"L5": "K5", "L16": "K16", "L19": "K19", "N19": "M19", "L20": "K20", "L17": "K17", "L6": "K6"}     # --57: the 5.7K state's steps
 # putback: a put back that wrote nothing because another variant or state is in memory is followed by the others' put back, in this order
 OTHER_PUTBACK = {"L6": ("B6", "K6"), "B6": ("L6", "K6"), "K6": ("L6", "B6"), "L20": ("K20",), "K20": ("L20",), "L17": ("K17",), "K17": ("L17",)}
+# 2026-12-23: K16 of the kits before 1.1 set the saved scaler unit-count byte to 3 (fx30_run.py, THE SAVED 5.7K SETTING). The 5.7K put back ends with UC16, so
+# that it also undoes a camera on which an earlier kit's step was applied; clear-57k-setting is UC16 alone, after the read-only check.
+CLEAR57, CLEAR57_FORM = "UC16", "clear-57k-setting"
+STEPS[CLEAR57_FORM] = (CLEAR57,)
+UNITS_NOTES = ("  NEW FORM, NOT YET RUN ON A CAMERA (kit 1.1, emulated only): the four scaler units now come from one changed instruction in memory, not from a",
+               "  setting that the camera saves. If this camera ever had the 5.7K state from a kit before 1.1: run clear_5.7k_setting once",
+               "  (README, The saved 5.7K setting).")
+CLEAR57_TEXT = ("The 5.7K step of kits before 1.1 set one byte (how many scaler units the camera uses) that the camera SAVES when it is",
+                "  switched off. Taking the battery out does not clear it. With it left behind, a mode that runs on fewer scaler units can restart the camera:",
+                "  on a tester's FX30, S&Q in HD at 240 fps did.",
+                "  This writes that byte back to the camera's own 0, and only if it reads 3. If it is 0 already it says NOTHING TO DO.",
+                "  Cold boot first (battery out for 10 seconds) if an open-gate state is applied: a 5.7K state of an earlier kit needs the byte.",
+                "  Emulated; THIS STEP HAS NOT RUN ON A CAMERA YET. The same byte set to 0 over USB, then a switch-off with the power switch, cured that FX30",
+                "  (17 December 2026).")
+CLEAR57_SAVE_STEPS = ["To make it stick (the camera writes this setting to its own storage when it is switched off, and loads it at every start):",
+                      "  1. Unplug the USB cable.",
+                      "  2. Switch the camera off with the POWER SWITCH. Do not take the battery out to switch it off: the old value would stay saved.",
+                      "  3. Wait 10 seconds with the switch at OFF.",
+                      "  4. To check: take the battery out for 10 seconds, put it back, switch on, and run this once more. It must say 'nothing to do'."]
 RUNNER = HERE / "fx30_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "a still-image mode (press MODE, choose Program Auto, Aperture Priority, Shutter Priority or Manual Exposure with the control wheel, press its centre)"
@@ -385,6 +408,9 @@ def one_session_apply(what, plan, shown, applying, identity=False):
         if not identity:
             say("Start from a cold boot (battery out for 10 seconds) in %s, and run this again." % STILL)
             say("(If an open-gate state of this kit is applied in this power-on, the check says NOT READY: put it back, or pull the battery, first.)")
+    elif what == CLEAR57_FORM:
+        say("The saved 5.7K setting was not cleared. If the step's line says 'nothing is written': the setting holds neither 3 nor the camera's own 0, or its")
+        say("  surroundings are not as expected.")
     elif written == 0:
         say("No step of this run was %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
     else:
@@ -417,6 +443,8 @@ def main():
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
+    if a.what == CLEAR57_FORM and (a.replug or a.movie_check):
+        raise SystemExit("%s goes in one USB session: leave out --replug and --movie-check. Nothing was sent." % a.what)
     steps = STEPS[a.what]
     if a.k57 and (a.what not in ("apply", "putback") or a.variant_b):
         raise SystemExit("--57 goes with apply or putback, and not with --variant-b. Nothing was sent.")
@@ -431,7 +459,7 @@ def main():
     if a.no_meta:
         steps = tuple("N19" if k == "L19" else k for k in steps)
     if a.k57:
-        steps = tuple(K57.get(k, k) for k in steps)
+        steps = tuple(K57.get(k, k) for k in steps) + ((CLEAR57,) if a.what == "putback" else ())     # the saved setting, if an earlier kit left it at 3
     if a.ddxbase and a.what not in ("apply", "putback"):
         raise SystemExit("--ddxbase goes with apply or putback (or run ddxbase / ddxbase-putback / ddxbase-check standalone). Nothing was sent.")
     if a.ibis_roll_lock and a.what not in ("apply", "putback", "screen", "screen-putback"):
@@ -447,6 +475,8 @@ def main():
     applying = a.what in ("apply", "screen", "playback", "ddxbase", "ibis-roll-lock") or switching
     closing = a.what in ("apply", "screen") or switching   # the closing read-only session in Movie: after the open-gate, screen or switch steps
     extra = [x for k in steps if a.what == "putback" for x in OTHER_PUTBACK.get(k, ())]
+    if a.what == "putback" and CLEAR57 not in steps:
+        extra.append(CLEAR57)                        # runs last if K17 was the put back that fitted (a 5.7K state, perhaps of a kit before 1.1)
     for k in list(steps) + extra:                    # every library must be the pinned one before anything starts
         name, sha, _ = fx30_run.WRITE_STEPS[k]
         p = fx30_run.S3 / name
@@ -455,7 +485,7 @@ def main():
     movie = closing and a.movie_check
     one = not a.replug and a.what != "putback"       # putback: which put back runs next depends on the camera's answer (OTHER_PUTBACK)
     identity = a.what in INDEPENDENT
-    plan = one_session_plan(steps, applying or identity)
+    plan = one_session_plan(steps, applying or identity or a.what == CLEAR57_FORM)
     say("FX30 6.01, %s: %d steps, %s" % (a.what, len(steps), "one USB session per step, with a replug in between" if not one else
                                           "all in ONE USB session" + (", after the read-only check in the same session" if plan[0] == "check" else "")))
     if one and plan[0] == "check":
@@ -465,6 +495,8 @@ def main():
         say("  %d. %s  %s  (library %s...)" % (n, k, fx30_run.WRITE_STEPS[k][2], fx30_run.WRITE_STEPS[k][1][:16]))
     if a.what == "putback" and not a.replug:
         say("  (putback stays one USB session per step: a put back that finds another variant or state writes nothing, and the next one runs)")
+        if CLEAR57 not in steps:
+            say("  (if the 5.7K put back K17 runs, UC16 follows at the end: %s)" % fx30_run.WRITE_STEPS[CLEAR57][2])
     if movie:
         say("  then one read-only session (dump) in Movie: it records the state for the report. Nothing is written in it.")
     elif a.movie_check:
@@ -508,7 +540,9 @@ def main():
         say("This only READS the camera's memory: nothing is written.")
         say("Before you go on: a charged battery and %s." % STILL)
     else:
-        say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+        say("This WRITES into the running camera's memory (not its firmware%s)." % (", not its settings" if CLEAR57 not in steps else ""))
+        if CLEAR57 in steps and a.what != CLEAR57_FORM:
+            say("  Its last step (UC16) looks at one setting that the camera saves, which the 5.7K step of kits before 1.1 left at 3, and puts it back to 0.")
     if a.what in ("flash", "flash-putback"):
         say("The external-flash step is NEW and has NOT RUN ON ANY CAMERA. It changes 17 places in the main application's memory: two pointers of")
         say("  the shutter-type rules, twelve menu flags and three entries of the shoe table. Its library checks every byte around them against")
@@ -544,6 +578,9 @@ def main():
         say("  word of its decode table. Its library checks the whole code page against the firmware file, reads the processors' cache type,")
         say("  and refuses unless it can make every processor fetch the new instructions; it then writes the instructions first and the")
         say("  table word last (put back: the table word first). If anything is not as expected it writes nothing.")
+    elif a.what == CLEAR57_FORM:
+        for line in CLEAR57_TEXT:
+            say(line)
     elif switching:
         say("This changes only the sensor step, from variant %s to variant %s; the other steps stay applied." % (("A", "B") if a.what == "switch-to-b" else ("B", "A")))
         say("  It has to follow an apply of this kit in the same power-on. The two variants differ in two values (first phase-detect row,")
@@ -555,11 +592,15 @@ def main():
             say("  output buffers for it and an encoder on both cores at about 300 Mbps. If the camera cannot do it, expect a restart or a broken")
             say("  file when MOVIE starts or when recording starts, not lasting harm: a battery pull clears it. Start from a cold boot, not from an")
             say("  applied 4K open gate.")
+            for line in UNITS_NOTES:
+                say(line)
         else:
             say("The 4K open gate of this kit records on FX30s (NTSC and PAL, XAVC S 4K at 24p / 25p). Known limits are listed in README.md.")
     else:
         say("It has to follow an apply of this kit.")
-    if a.what not in READ_ONLY:
+    if a.what == CLEAR57_FORM:
+        say("KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
+    elif a.what not in READ_ONLY:
         say("A cold boot (battery out for 10 seconds) returns the camera to stock. On the A7S III the power switch did too:")
         say("so KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what in INDEPENDENT:
@@ -579,12 +620,13 @@ def main():
         raise SystemExit("Not confirmed. Nothing was sent.")
     if one:
         one_session_apply(a.what, plan, FIRMWARE, applying, identity)
-    for n, k in enumerate(steps if not one else (), 1):
+    todo = list(steps) if not one else []
+    for n, k in enumerate(todo, 1):
         if not wait_for_drive(n == 1):
             raise SystemExit("The camera did not show up as a USB drive. Stopped before step %d (%s)." % (n, k))
         say()
         say("=" * 78)
-        say("Step %d of %d: %s, %s" % (n, len(steps), k, fx30_run.WRITE_STEPS[k][2]))
+        say("Step %d of %d: %s, %s" % (n, len(todo), k, fx30_run.WRITE_STEPS[k][2]))
         cmd = [sys.executable, "-I", "-B", str(RUNNER), k, "--go", "--writes-memory", "--firmware-shown", FIRMWARE]
         clear = last_result_sha()
         if clear:
@@ -610,10 +652,25 @@ def main():
             say()
             say("STOPPED at step %d (%s): %s" % (n, k, "the session did not finish" if rc or which != k or not f else "outcome " + f["outcome"]))
             say("Steps before it are %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
+            if k == CLEAR57:
+                say("If it says 'nothing is written': the saved 5.7K setting holds neither 3 nor the camera's own 0, or its surroundings are not as expected.")
             say("Please send the newest folders in camera_private.")
             raise SystemExit(1)
+        if k == "K17" and CLEAR57 not in todo:       # a plain putback that met a 5.7K state: the saved setting as well
+            todo.append(CLEAR57)
+    if not one:
+        steps = tuple(todo)
     say()
     say("All %d steps passed (%s)." % (len(steps), a.what))
+    if a.what == CLEAR57_FORM:
+        say("The setting is at the camera's own value in memory (if UC16 said NOTHING TO DO, it was there already).")
+        for line in CLEAR57_SAVE_STEPS:
+            say(line)
+        return
+    if CLEAR57 in steps:
+        say("The last step (UC16) looked at the saved 5.7K setting. If it wrote (DONE, not NOTHING TO DO), the change must still be saved by the camera:")
+        for line in CLEAR57_SAVE_STEPS[1:4]:
+            say(line)
     if a.what == "flash-check":
         which, f = step_outcome()                    # in one session the newest result is the last step's: F18's
         say("The external-flash step's sites: %s." % (f or {}).get("outcome", "not read"))

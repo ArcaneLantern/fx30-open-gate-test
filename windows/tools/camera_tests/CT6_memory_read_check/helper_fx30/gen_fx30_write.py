@@ -1,3 +1,4 @@
+# The saved 5.7K setting (kit 1.1): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
 """Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the FX30 6.01 designs (FX30 port, 2026-11-26).
 
   C:\\Python313\\python.exe -B gen_fx30_write.py
@@ -132,18 +133,25 @@ def sites_header(name="ogsq_fx30_v2"):
     return len(sites), len(offs), [hex(m) for m in MODES]
 
 
-# og57cp_fx30_v1 (2026-11-28, 5.7K): the unit-count setting 0x155d630 (the split rule 0x46bdd4 reads it) with its zero neighbours as guards, the
+# og57cp_fx30_v2 (2026-12-23, 5.7K): one instruction of the split rule 0x46bdd4 (its guards are the 48 code bytes around it), the
 # memory manager's row of id 0x446 (row 241 of the id rows 0x20b6500) with the row before, the row of id 0x498 and that id's key list as guards
 # (build/build_ram_words_fx30.py og57cp), and the size table's 4K entry.
-OG57CP_SITES = (SIZE_TABLE, (0x155D630, 0x155D634), (0x20B6C88, 0x20B6C90))
-OG57CP_GUARDS = ((0x155D628, 0x155D638), (0x20B6C80, 0x20B6C88), (0x20B6D60, 0x20B6D68), (0x20B8D60, 0x20B8D68))
+UNIT_RULE_CODE = (0x46BDF4, 0x46BE28)
+OG57CP_SITES = (SIZE_TABLE, (0x46BE04, 0x46BE08), (0x20B6C88, 0x20B6C90))
+OG57CP_GUARDS = (UNIT_RULE_CODE, (0x20B6C80, 0x20B6C88), (0x20B6D60, 0x20B6D68), (0x20B8D60, 0x20B8D68))
+
+# og57cp_fx30_v1 (2026-11-28) set the unit-count byte 0x155d630 that the rule reads to 3 instead. The camera saves that byte (item 0x30072), so it outlived
+# a battery pull; units0_fx30_v1 puts it back to 0 (level 16 only: level 17 would write the 3). No other design may touch it.
+SETTING_SITES, SETTING_GUARDS = ((0x155D630, 0x155D634),), ((0x155D628, 0x155D638), UNIT_RULE_CODE)
 
 
 def regions(name):
     if name == "outsz2560_fx30_v1":
         return (SIZE_TABLE,), ()
-    if name == "og57cp_fx30_v1":
+    if name == "og57cp_fx30_v2":
         return OG57CP_SITES, OG57CP_GUARDS
+    if name == "units0_fx30_v1":
+        return SETTING_SITES, SETTING_GUARDS
     if name == "ddxbase_fx30_cave_v1":
         return ((0xB79DC0, 0xB79FD4),), ((0xB79DB0, 0xB79DC0), (0xB79FD4, 0xB79FE4))
     if name == "ddxbase_fx30_commit_v1":
@@ -338,7 +346,8 @@ if __name__ == "__main__":
         print("ad header avdec8k_fx30_v1:", ad_header())
         # 5.7K (2026-11-28)
         print("sites header og57n_fx30_v1 (5.7K):", sites_header("og57n_fx30_v1"))
-        print("words header og57cp_fx30_v1 (5.7K):", words_header("og57cp_fx30_v1"))
+        print("words header og57cp_fx30_v2 (5.7K):", words_header("og57cp_fx30_v2"))
+        print("words header units0_fx30_v1 (the saved unit-count setting back to 0):", words_header("units0_fx30_v1"))
         for n in ("ogfile57r300m1_fx30_v4", "ogfile57r300m1_fx30_v3"):
             print("mp header", n, mp_header(n))
     for n in ("ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"):
