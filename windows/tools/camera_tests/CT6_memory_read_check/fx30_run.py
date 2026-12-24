@@ -140,6 +140,13 @@ WRITE_STEPS = {
             "apply ibisroll_fx30_v1 (4-Axis Anamorphic IBIS Roll Lock: 5 words in cpapp-b.bin RAM; OFFLINE-EMULATED ONLY)"),
     "I17": ("libJit_fx30_I17.so", "c629d255687b603ac1c3b42d8543dd0e60651d88a78731f948b7e14817a85875",
             "put back ibisroll_fx30_v1 (restore stock 5-axis IBIS)"),
+    # W36 / W37 / W38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx30_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE)
+    "W36": ("libJit_fx30_W36.so", "617a15b2cb3c25372bb55adfbacef46157c6a20d1585b2228137d56e5854401f",
+            "check (read-only) cardspeed400_fx30_v1: code + data guards and all 10 sites, no write"),
+    "W37": ("libJit_fx30_W37.so", "c33ffb62a8f64c616d818eb1f7aa3266ddab7e417238f1083dd2a9685a7d698b",
+            "apply cardspeed400_fx30_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
+    "W38": ("libJit_fx30_W38.so", "060c4d508e3a46c9663e71fe12dd106c4e6b9944bd50da86a449c1fadd5ef705",
+            "put back cardspeed400_fx30_v1"),
 }
 # 2026-12-23, THE SAVED 5.7K SETTING. Until kit 1.1 the step K16 set byte 0x155d630 to 3 (how many scaler units the camera uses). The camera saves that byte at a
 # switch-off (item 0x30072) and loads it at every start, so it outlived a battery pull, and with 3 the rule that reads it (0x46bdd4) ends in its FATAL for modes
@@ -148,7 +155,7 @@ WRITE_STEPS = {
 WRITE_STEPS["UC16"] = ("libJit_fx30_UC16.so", "8676305ce19b376e2cbc0463848f37f4a962a8dc5e68f124f8b29285e061b250",
                        "the saved scaler unit-count setting back to the camera's own 0, if a kit before 1.1 left it at 3 (units0_fx30_v1)")
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "I": 1800}[k[0]] + int(k[1:]) for k in WRITE_STEPS if k != "UC16"})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "B": 700, "F": 800, "V": 900, "K": 1000, "M": 1100, "D": 1200, "E": 1300, "I": 1800, "W": 1500}[k[0]] + int(k[1:]) for k in WRITE_STEPS if k != "UC16"})
 LEVELS["UC16"] = 2616
 
 
@@ -484,6 +491,7 @@ def run_helper(data):
     """What loading the uploaded bytes gives on a model FX30: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx30/emu_fx30_write.py (and emu_fx30_flash.py); here only the session flow
         last = ("== level 15 verdict: READY: all guards and sites stock (canned)" if WHICH == "E15"
+                else "== level 36 verdict: READY: all guards match 6.01 and all sites hold stock bytes (canned)" if WHICH == "W36"
                 else "== level 18 verdict: READY: every guard is as in the file and every site holds the stock bytes (canned)" if WHICH in ("F18", "V18")
                 else "DONE: every site holds the target bytes (canned)")
         text = "readcheck 1 level %s\neuid 0\n== level %s\n%s\n== done, bytes written before this line: 0\n" % (step_level(WHICH), step_level(WHICH), last)
