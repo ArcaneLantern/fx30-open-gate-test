@@ -89,10 +89,15 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           request 34)
   jeromykovatana          the NRT XML 3840x2560 designs and verifier
                           (contrib/fx30_nrt_xml, pull request 30), the macOS
-                          kernel-driver detach check (pull request 25), and
+                          kernel-driver detach check (pull request 25),
                           finding why the 5.7K step's scaler unit-count
                           setting outlives a battery pull and can restart the
-                          camera (issue 31)
+                          camera (issue 31), and the reading of the camera's
+                          own stop in CAM_VD_SEQUENCE that PORT_NOTES.md
+                          quotes (zve10ii-open-gate-test issues 3, 4 and 6)
+  donisioloswijk122-oss, preston-inter
+                          the same stop, read from their own cameras'
+                          dumps (zve10ii-open-gate-test issues 3 and 9)
   t2r05                   the FX30 6.00 PAL open gate work
                           (contrib/fx30-6.00-pal, pull request 14)
   leogenot                the macOS layer this kit carries: the macOS

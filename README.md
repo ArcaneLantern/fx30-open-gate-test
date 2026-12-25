@@ -8,7 +8,7 @@
 
 - **XAVC S 4K at 23.98p and 25p records the whole 3840 × 2560 picture** with right colours and levels; the closing dump says the sensor is programmed for 3968 rows from row 94 and AGREE. Nobody needed variant B.
 - **XAVC HS 4K:** the 4:2:2 10-bit settings restart the camera when recording starts (the patch is gone afterwards). 4:2:0 recorded for some testers. Cause not found yet.
-- **The power switch** removes the image processor's part of the patch after about ten seconds off but leaves the encoder's part: the result is a 16:9 picture in a taller file. After any power-off, pull the battery for ten seconds and apply again.
+- **The power switch** removes the image processor's part of the patch after about ten seconds off but leaves the encoder's part: the result is a 16:9 picture in a taller file. After any power-off, pull the battery for ten seconds and apply again. `check_readonly` and `dump_info` name this mixed state (kit 1.2).
 - **Autofocus** works in the 16:9 middle; one tester found that the top and bottom strips of the 3:2 frame are not focus areas, and the grid lines cover only the 16:9 area.
 - One tester saw stuck pixels; whether they are there without the patch is not settled.
 - **New, optional, offline-emulated only (NOT yet run on a physical FX30): open-gate dead/hot-pixel fix (`ddxbase_fx30_v1`).** In open gate (`5952 × 3968` from row `94`, first-stage `rect_h = 3976`), stock 16:9 `0x0820`/`0x0880`/`0x0890`/`0x08c0`/`0x08d0` Backup defect-pixel entries (`rect_h = 3356`, `y_off = 406`) mismatch and misplace defect coordinates (Left shifted up 406 rows and left 134 px; Right drops out 100%). Because FX30 open-gate slice X origins are `134` (`33*4 + 2`) and `2782` (`695*4 + 2`), redirecting to `0x8000` BASE alone still misses by 2 pixels horizontally on the 4-pixel-granular hardware origin register. `ddxbase` (`E15` read-only check, `D16` 133-word cave pair in the dead-zero `.text` tail `0xb79dc0..0xb79fd4`, `E16` 2 atomic 4-byte commit words at `0x723c8c` and `0x825bb4`) redirects mismatched open-gate movie modes to Sony's own full-sensor `0x8000` BASE defect table (factory + user Pixel Mapping) and shifts SRAM entries by `-(x_off & 3)` while stock 16:9 modes pass through untouched. Run standalone (`ddxbase_check` / `ddxbase_apply` / `ddxbase_putback`, or `fx30_apply.py ddxbase-check` / `ddxbase` / `ddxbase-putback`) or opt in via `--ddxbase`. The identical DDX BASE redirect mechanism was hardware-proven on ZV-E1 2.02 (`ArcaneLantern/zve1-open-gate-test#34`); this FX30 6.01 port is offline-emulated only (ARM32 Thumb-2 `cpapp-b.bin` + AArch64 helper ELFs in Unicorn) and has not yet been run on a physical FX30.
@@ -49,8 +49,8 @@ The cause, read from a tester's dump and confirmed in the firmware: the FX30 set
 
 | Launcher | What it does | Writes to the camera? |
 |---|---|---|
-| `check_readonly.cmd` | Confirms the camera runs the 6.01 software the port was made from and reads what every patch site holds. Verdict READY / NOT READY | No |
-| `dump_info.cmd` | **The debug dump for testers.** The same as the check, plus: memory map, the camera's own logs (kernel and image processor), **the window the sensor is programmed for and whether it agrees with the stored mode records**, the scaler's state, the display (panel type, 3:2 ratio, frame tables, de-squeeze words) | No |
+| `check_readonly.cmd` | Confirms the camera runs the 6.01 software the port was made from and reads what every patch site holds. Verdict READY / NOT READY. Its last lines, **WHAT THIS SAYS**, say whether the open gate is in place (kit 1.2) | No |
+| `dump_info.cmd` | **The debug dump for testers.** Its last lines, **WHAT THIS SAYS**, say whether the steps are still in place or the camera restarted by itself (kit 1.2). The same as the check, plus: memory map, the camera's own logs (kernel and image processor), **the window the sensor is programmed for and whether it agrees with the stored mode records**, the scaler's state, the display (panel type, 3:2 ratio, frame tables, de-squeeze words) | No |
 | `open_gate_apply.cmd` | Applies open gate in four steps: sensor, output size, encoder (with the MP4 headers), then the rear screen at 3:2 with De-Squeeze Display set for it. Ends with one read-only dump | **Yes: memory only** |
 | `open_gate_apply_no_screen.cmd` | Only the three open-gate steps | **Yes: memory only** |
 | `open_gate_apply_no_meta.cmd` | Open gate with the encoder step that leaves the MP4 headers at 3840 × 2160 | **Yes: memory only** |
@@ -82,8 +82,8 @@ Nothing in this kit writes to the camera's firmware or to its settings.
 
 ## One USB connection, and the desktop window (2026-11-29, not run on an FX30 yet)
 
-- **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an FX30 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
-- **The closing read-only session is now optional**: add `--movie-check` (or tick the box in the window or the app) to have it after an apply. Without it the script says what to do instead.
+- **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. DONE holds until the camera restarts ("The steps said DONE", below). This way of running has worked on an A7 IV and an FX2; **it has not run on an FX30 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
+- **The closing read-only session is now optional**: add `--movie-check` (or tick the box in the window or the app) to have it after an apply. It says whether the steps are still in place. The script counts only a cable that has been out for 8 seconds, because the camera can also leave USB by itself for a moment when a session ends (kits before 1.2 could take that for your unplug and read the camera too early). Without `--movie-check`, run `dump_info` in MOVIE yourself, before you switch the camera off or take the battery out.
 - **`open_gate_putback` stays one connection per step** (with an unplug and replug between): which put back runs next depends on what the camera answers. The flash and card-speed steps start with the same read-only check, which must show the 6.01 software.
 - **The desktop window**: `windows/open_gate_window.cmd`, `macos/open_gate_window.command` open a window with every write launcher as a button, the boxes *Replug between steps* and *Movie check after apply*, the extra options, Self-test and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS it asks for your password once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
 - **Android app 0.7**: the same one connection; a *Replug between steps* box and a *Movie check after apply* box.
@@ -119,7 +119,7 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 **App 0.8 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
 
-`android/FX30-OpenGate.apk` runs this kit from a phone connected to the camera by USB-C (or an OTG adapter). It carries exactly the files in `windows/tools` of this commit and runs them unchanged; only the USB access, the dialogs and the folder for the results are the phone's.
+`android/FX30-OpenGate.apk` runs this kit from a phone connected to the camera by USB-C (or an OTG adapter). It carries the scripts and libraries of `windows/tools` as they were when the app was built, and runs them unchanged; only the USB access, the dialogs and the folder for the results are the phone's.
 
 1. Install the APK (allow installing from unknown sources). It installs beside the other kits' apps; they do not share anything on the phone.
 2. Set the camera as for the PC (below), and also **USB Power Supply: Off**, or it charges from the phone.
@@ -133,7 +133,7 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 ## The read-only steps (check and debug dump)
 
-Each launcher asks for the firmware version the menu shows. Each run makes a new folder in `windows/camera_private`: the report (`fx30_report.txt`), the raw result, and for a dump the coprocessor pages it copied (`cp_*.bin`).
+Each launcher asks for the firmware version the menu shows. Each run makes a new folder in `windows/camera_private`: the report (`fx30_report.txt`), the raw result, and for a dump the coprocessor pages it copied (`cp_*.bin`). The last lines on the screen, **WHAT THIS SAYS**, give the camera's state in plain words (kit 1.2); the report holds them too.
 
 - **Check or dump in the stills state:** set STILL, connect, run the launcher.
 - **Dump of the 4K state:** set File Format XAVC S 4K (or XAVC HS 4K) at 24p, S&Q off. Set MOVIE, record a few seconds, stop. **Stay in MOVIE**, connect, run `dump_info.cmd`.
@@ -177,7 +177,7 @@ It changes only the preview, not the recorded file.
 - **Whether the colour is right once sensor and picture side agree.** I expect so, because the mismatch that caused it is removed, but only a camera can show it.
 - **The phase-detect rows** (autofocus). The window carries 82 rows of phase-detect data instead of 68. If the count is wrong, autofocus may misbehave or the picture may break.
 - **XAVC HS.** Under v1 one camera restarted when File Format was changed to XAVC HS with the patch applied. The cause is not known. Test XAVC S first.
-- **The power switch.** On the A7 IV switching off and on keeps the patch; on the A7S III it removes it. Not known on the FX30: keep it switched on during the apply.
+- **The power switch.** Testers found that it removes one part of the patch and leaves the other (the top of this page). What a shorter power-off leaves is not known: keep the camera switched on during the apply.
 - **The rear panel** is 4:3 (type 2, read on three cameras; 2,359,296 dots = 1024 × 768), so the 3:2 picture has thin black bars above and below.
 - **Exposure, autofocus, rolling shutter, long recordings, heat:** the sensor reads 18.5% more rows per frame, so rolling shutter grows by about the same.
 
@@ -197,14 +197,15 @@ If kit v1 is still applied, pull the battery for 10 seconds first.
 4. Connect USB. (`windows/check_readonly.cmd` first is no longer needed: the apply starts with the same check.)
 5. Run `windows/open_gate_apply.cmd` (or the window). It asks for the firmware version and for a typed YES.
 6. It runs the read-only check and four steps in **one USB connection**: leave the cable in. **Do not switch the camera off and do not pull the battery** until the script says it is finished.
-7. With `--movie-check` (or the window's box), after the four steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen for five seconds, and plug in again.** The script then runs the debug dump by itself and prints:
+7. With `--movie-check` (or the window's box), after the four steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen for ten seconds, and plug in again.** The script then runs the debug dump by itself and prints:
+   - whether the steps are still in place. If the camera restarted by itself in the meantime they are not, and the next lines are left out;
    - the window the stored record describes (expected: 3968 rows from row 94);
    - the window the **sensor** is programmed for (expected: the same), and **AGREE** or **DO NOT AGREE**;
    - the rear panel's type.
 
    If it says DO NOT AGREE, send the folder and stop there: recordings will not be right.
 8. When it says so, unplug. The rear screen should show the whole picture at 3:2. If it first shows a 16:9 layout with a bar at the bottom, open and close MENU once (seen under v1).
-9. Record 10 to 30 seconds in XAVC S 4K and stop. Set MOVIE again if needed, connect USB and run `windows/dump_info.cmd` once more. Check the clip on a computer.
+9. Record 10 to 30 seconds in XAVC S 4K and stop. Set MOVIE again if needed, connect USB and run `windows/dump_info.cmd` once more, before you switch the camera off or take the battery out: its last lines say whether the steps are still in place. Check the clip on a computer.
 10. Only if that clip is good: try XAVC HS 4K, then De-Squeeze Display at 1.3x and 2.0x.
 11. To return to stock: battery out for 10 seconds, or `open_gate_putback.cmd`.
 
@@ -255,7 +256,7 @@ I do not know that B is right; it does not follow the firmware's own rule. It is
 - **If A does not give a full picture,** B will not help: the sensor registers are the same in both. Send the dumps.
 - Reports show which variant is in memory (`sensor design in memory: A` or `B`). Please say which variant each clip was recorded with.
 
-**If the camera restarts by itself** at any point: do not pull the battery. Set STILL, connect USB, run `windows/dump_info.cmd`, and only then pull the battery for 10 seconds. The image processor keeps its own log across a restart without power loss, and the dump reads it.
+**If the camera restarts by itself** at any point: do not switch it off and do not pull the battery. Set STILL, connect USB, run `windows/dump_info.cmd`, and only then pull the battery for 10 seconds. The image processor keeps its own log across a restart without power loss, and the dump reads it: its last lines say whether the camera restarted by itself, and which task stopped (kit 1.2). A restart is easy to miss: the screen goes dark for a moment, and the camera is on again.
 
 **Please send back**
 
@@ -269,12 +270,12 @@ I do not know that B is right; it does not follow the firmware's own rule. It is
 - Autofocus: does it find and hold focus on a subject near the top or bottom of the 3:2 frame?
 - The rear screen with De-Squeeze Display Off, 1.3x and 2.0x: a phone photo with something round in the picture helps.
 - Whether the focus and tracking frames sit on the subject with De-Squeeze Display Off.
-- **One check after a power-off.** When you are done: switch the camera off and on with the power switch (no battery pull), set STILL, run `windows/check_readonly.cmd`, and include that folder. It tells us whether the power switch removes the patch on the FX30.
+- **One check after a power-off.** When you are done: switch the camera off and on with the power switch (no battery pull), set STILL, run `windows/check_readonly.cmd`, and include that folder. Its last lines say what the power switch left on your FX30: nothing, everything, or only the encoder's part.
 - Your settings: file format and record setting, frame rate, NTSC or PAL, base ISO (Cine EI or Log), SteadyShot.
 
 **If the camera misbehaves** (grey lines, flicker, restart, freeze, recording that stops by itself): do not pull the battery straight away if the camera still responds. Set STILL, connect USB, run `dump_info.cmd`, and send the folder. Then pull the battery for 10 seconds. If the camera does not respond at all, just pull the battery. `open_gate_apply_no_screen.cmd` applies open gate without the screen step.
 
-**If the apply stops part-way:** it says at which step. Pull the battery for 10 seconds to be sure of the camera's state, and send the folder.
+**If the apply stops part-way:** it says at which step. Pull the battery for 10 seconds to be sure of the camera's state, and send the folder. If the camera restarted by itself, run `dump_info.cmd` first: the battery clears the camera's log.
 
 **To remove only the screen step:** set STILL and run `windows/screen_putback.cmd`.
 
@@ -411,6 +412,14 @@ Every stop prints a reason and "Nothing was sent" or what was sent. Please send 
 - *the stored records hold neither timing variant*: the camera's mode records are not what the 6.01 software computes. Nothing was written; send the folder.
 - *a libJit.so is already on the service partition*: a session broke half-way. A file of this kit (v1 or v2) is now removed automatically at the next run. For a file of another kit, the message prints its SHA-256: run the read-only check with `--remove-library` and that value.
 
+### The steps said DONE, but the clip is 3840 × 2160 and `dump_info` reads stock
+
+Both are right. DONE means that every place was written, and read back from the camera, in that USB session. It holds until the camera restarts. A camera that restarts by itself is back at stock: its next clip is an ordinary 3840 × 2160 one, and `dump_info` finds the camera's own values. The restart is easy to miss: the screen goes dark for a moment, and the camera is on again. A tester of our ZV-E10 II kit ran into this ([issue 17](https://github.com/ArcaneLantern/zve10ii-open-gate-test/issues/17) there).
+
+Since kit 1.2 `dump_info` says so itself. Its last lines, **WHAT THIS SAYS**, compare the camera with your newest apply and read the crash record in the camera's own log: which task stopped, and where. The camera keeps that log over a restart. Taking the battery out clears it, and switching the camera off can clear it too. So run `dump_info` **before** you switch the camera off or take the battery out. The Android app does not print these lines yet.
+
+We have not seen a crash record from an FX30 yet: if yours shows one, please send the folder. `PORT_NOTES.md` has the technical side.
+
 ## What is in here
 
 - `windows/`: the launchers, `setup.cmd`, and `tools/`:
@@ -420,7 +429,7 @@ Every stop prints a reason and "Nothing was sent" or what was sent. Please send 
   - the external-flash step: its own helper source `tools/camera_tests/CT6_memory_read_check/helper_fx30/fx30flash.c` (libraries F18 check, F19 apply, F20 put back), its design `tools/modding/designs/fx30flash_v2.json`, the emulation of the camera's rule engine (`tools/modding/fx30/emu_exclusion_fx30.py`) and of the three libraries (`helper_fx30/emu_fx30_flash.py`).
   - the card-speed step: its own helper source `helper_fx30/fx30cardspeed.c` (libraries V18 check, V19 apply, V20 put back), its design `tools/modding/designs/cardspeed_off_fx30_v1.json`, the decoder that finds the check and its patch in any of these cameras' firmware and runs it in emulation (`tools/modding/fx30/media_rate_check.py`), and the emulation of the three libraries (`helper_fx30/emu_fx30_cardspeed.py`).
 - `macos/`: `setup.command` and one `.command` launcher per Windows launcher; they run `windows/tools`.
-- `android/FX30-OpenGate.apk`: the phone app, carrying `windows/tools` as published here.
+- `android/FX30-OpenGate.apk`: the phone app, carrying `windows/tools` as it was when the app was built.
 - `PORT_NOTES.md`: how the open gate was built for the FX30, what was checked and how, the address map, and what is not known.
 
 Built on [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (vendored under `windows/tools/third_party`, MIT licence).

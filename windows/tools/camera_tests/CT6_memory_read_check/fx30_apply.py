@@ -102,9 +102,15 @@ the sensor, shown at 3:2 on the rear screen. How it is built (modding/FX30_PORT.
            the library refuses unless the processors' caches can be made to fetch the new instructions. Independent of the open-gate steps.
 
 The closing session (apply, screen and the switches; --movie-check only since 2026-11-29): the script asks for Movie and an unplug and replug
-and runs the read-only dump itself, which reads
-the window the SENSOR is programmed for, what the five stored records say, whether the two agree, the panel type, and the screen state.
+and runs the read-only dump itself, which says whether the steps are still in place and reads
+the window the SENSOR is programmed for, what the five stored records say, whether the two agree, the panel type, the screen state and, if the
+camera restarted by itself, its crash record.
 Nothing is written in that session. The sensor gets its registers when the camera sets the movie mode: enter Movie AFTER the apply.
+
+WHAT DONE IS WORTH (kit 1.2, 2026-12-24; found with zve10ii-open-gate-test issue 17): every place was written, and read back from the camera, in that
+USB session. It holds until the camera restarts: then the steps are gone. A camera that restarts by itself leaves USB and comes back, which looks like
+an unplug from here if it is away for GONE seconds or more. So the closing texts say to run dump_info before the camera is switched off or the battery
+comes out: its last lines tell the two apart.
 
 Rules it keeps:
 - It writes only after the read-only check of this kit says VERDICT READY (the flash and card-speed steps: shows the 6.01 software): in the
@@ -113,8 +119,8 @@ Rules it keeps:
 - Each step is one pinned library; the runner (fx30_run.py) refuses any other bytes (in one session: each write must be that step's
   pinned library, in the planned order).
 Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold
-boot (battery out for 10 seconds) removes it. On the A7S III the power switch removed it as well, so keep the FX30 switched on from
-the first step to the last.
+boot (battery out for 10 seconds) removes it. The power switch alone does not: on FX30s it removed the image processor's part and left the
+encoder's (README, What testers have reported). So keep the FX30 switched on from the first step to the last.
 """
 import argparse
 import json
@@ -169,6 +175,12 @@ RUNNER = HERE / "fx30_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "a still-image mode (press MODE, choose Program Auto, Aperture Priority, Shutter Priority or Manual Exposure with the control wheel, press its centre)"
 MOVIE = "Movie (press MODE, choose Movie with the control wheel, press its centre; File Format XAVC S 4K, 24p (25p under PAL))"
+
+
+def restarted(info="dump_info"):
+    """What to do when the camera stops or restarts by itself. (dump_info_57 knows the 5.7K state; after a restart either dump will do.)"""
+    return ("If the camera stops or restarts: do NOT switch it off and do NOT take the battery out yet (either can clear its log). Choose a still mode,",
+            "  replug USB and run %s: its last lines say what happened. Then send camera_private. If the camera freezes: take the battery out, there is no other way." % info)
 
 
 def say(text=""):
@@ -249,34 +261,96 @@ def wait_for_drive(first, timeout=600):
     return True
 
 
-def wait_for_replug(timeout=900):
-    """Wait until the camera has been unplugged and shows up as a USB drive again. False on timeout."""
-    end = time.time() + timeout
-    while usb_state() != "other":                    # still plugged in, as a drive or in service mode
-        if time.time() > end:
-            return False
-        time.sleep(1)
-    while usb_state() != "drive":
-        if time.time() > end:
-            return False
-        time.sleep(2)
-    return True
+GONE = 8                                          # seconds in a row without the camera on USB that count as an unplug
+AWAY = ("(A camera that restarts by itself leaves USB and comes back too. If that takes %d seconds or more, this goes on before you have unplugged "
+        "anything, and the dump says so.)" % GONE)
+
+
+def wait_for_replug(timeout=900, state=None, clock=time):
+    """Wait until the cable was out (no camera on USB for GONE seconds in a row) and the camera shows up as a USB drive again. False on
+    timeout. When a session ends, the camera leaves USB by itself and is back as a drive within 1 to 3 seconds: that is not a replug. A camera that
+    restarts by itself leaves USB and comes back too; when that takes longer it looks like a replug, and the dump tells the two apart."""
+    state = state or usb_state
+    end, since, out = clock.time() + timeout, None, False
+    while clock.time() <= end:
+        seen = state()
+        if seen == "other":
+            since = clock.time() if since is None else since
+            out = out or clock.time() - since >= GONE
+        elif seen == "drive" and out:
+            return True
+        elif since is not None and not out:
+            since = None
+            say("(The camera is back on USB after a moment. After a session it does that by itself, and a camera that restarts does it too: the closing check will")
+            say(" say so. Still waiting: unplug the cable and leave it out while you look.)")
+        clock.sleep(1)
+    return False
+
+
+class FakeBus:
+    """A clock and a USB bus that play a list of (seconds, state): the offline check of wait_for_replug()."""
+
+    def __init__(self, *script):
+        self.now, self.script = 0.0, script
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def state(self):
+        end = 0
+        for seconds, seen in self.script:
+            end += seconds
+            if self.now < end:
+                return seen
+        return self.script[-1][1]
+
+
+def replug_selftest():
+    global say
+    keep, said = say, []
+    say = lambda text="": said.append(text)
+    cases = []
+    try:
+        own = ((2, "service"), (3, "other"))                  # the end of a session: testers' A1, A1 II and A9 III were away for 0.8 to 3.1 s
+        bus = FakeBus(*own, (999, "drive"))
+        cases.append((not wait_for_replug(60, bus.state, bus) and len(said) == 2, "the camera's own re-connect after a session is not taken for a replug"))
+        bus = FakeBus(*own, (10, "drive"), (20, "other"), (999, "drive"))
+        cases.append((wait_for_replug(60, bus.state, bus) and bus.now >= 35, "a real unplug and replug after it is"))
+        bus = FakeBus((1, "service"), (30, "other"), (999, "drive"))
+        cases.append((wait_for_replug(60, bus.state, bus) and bus.now >= 31, "a cable pulled at once counts too"))
+        bus = FakeBus((5, "drive"), (4, "other"), (10, "drive"), (15, "other"), (999, "drive"))
+        cases.append((wait_for_replug(60, bus.state, bus) and bus.now >= 34, "a cable out for 4 seconds does not count, the next time does"))
+        bus = FakeBus((5, "drive"), (999, "other"))
+        cases.append((not wait_for_replug(60, bus.state, bus), "a camera that does not come back ends in the timeout"))
+    finally:
+        say = keep
+    for ok, what in cases:
+        say("%s  closing check: %s" % ("PASS" if ok else "FAIL", what))
+    if not all(ok for ok, _ in cases):
+        raise SystemExit("STOP: the replug check's self-test failed. Nothing was sent to any device.")
 
 
 def movie_session(dump="dump"):
-    """The closing read-only session, taken in movie mode (dump57 after the 5.7K apply: the dump to which that state is READY)."""
+    """The closing read-only session, taken in movie mode (dump57 after the 5.7K apply: the dump to which that state is READY): whether the steps are
+    still in place, what the sensor is programmed for, and the crash record of a camera that restarted by itself. True / False: still in place or not;
+    None: not known."""
+    info = "dump_info_57" if dump == "dump57" else "dump_info"
     say()
     say("=" * 78)
-    say("One more session, and it only READS: it records what the camera holds after the apply, for the report.")
-    say(">>> 1. Unplug the USB cable.")
+    say("One more session, and it only READS: whether the steps are still in place, and what the camera holds after the apply, for the report.")
+    say(">>> 1. Unplug the USB cable. Leave it out until step 3.")
     say(">>> 2. Set %s." % MOVIE)
-    say("       Look at the rear screen for five seconds and remember it: the whole 3:2 picture, or anything odd (lines, colours, black parts)?")
+    say("       Look at the rear screen for ten seconds and remember it: the whole 3:2 picture, or anything odd (lines, colours, black parts)?")
     say(">>> 3. Plug the USB cable in again, still in Movie.")
-    say(">>> Do NOT switch the camera off: on the A7S III the power switch removed the patch.")
-    say("Waiting for the unplug and the replug (Ctrl+C to stop; the patch stays applied either way) ...")
+    say(">>> Do NOT switch the camera off: the power switch removes a part of the patch.")
+    say(AWAY)
+    say("Waiting for the unplug and the replug (Ctrl+C to stop; that changes nothing on the camera) ...")
     if not wait_for_replug():
-        say("The camera did not come back as a USB drive. The steps are applied all the same.")
-        return
+        say("The camera did not come back as a USB drive, so it is not known whether the steps are still in place. Run %s to see." % info)
+        return None
     cmd = [sys.executable, "-I", "-B", str(RUNNER), dump, "--go", "--firmware-shown", FIRMWARE]
     clear = last_result_sha()
     if clear:
@@ -285,8 +359,19 @@ def movie_session(dump="dump"):
     which, f = step_outcome()
     say()
     if rc or which != dump or not f:
-        say("The read-only session did not finish. The steps are applied all the same.")
-        return
+        say("The read-only session did not finish, so it is not known whether the steps are still in place. Run %s to see." % info)
+        return None
+    if fx30_run.all_stock(f):
+        say("THE STEPS ARE NOT IN PLACE ANY MORE: the camera has started again since (WHAT THIS SAYS, above). A clip you record now is an ordinary one.")
+        say(">>> Unplug USB now.")
+        return False
+    if fx30_run.mixed_state(f):
+        say("ONLY THE ENCODER SIDE IS STILL IN PLACE, the image processor's part is not: a mixed state (WHAT THIS SAYS, above). Do not record like this.")
+        say(">>> Unplug USB now.")
+        return False
+    in_place = True if fx30_run.site_counts(f)[2] else None
+    if in_place:
+        say("The steps are still in place (WHAT THIS SAYS, above).")
     decoded = f.get("decoded") or {}
     wins = decoded.get("design_mode_windows") or {}
     w = wins.get("0x8c0")
@@ -306,6 +391,7 @@ def movie_session(dump="dump"):
     if panel:
         say("The rear panel reports type %d (%s; three cameras reported 2, 4:3)." % (panel["rear_0x16295d4"], panel["rear_aspect"]))
     say(">>> Unplug USB now.")
+    return in_place
 
 
 def step_outcome():
@@ -423,6 +509,8 @@ def one_session_apply(what, plan, shown, applying, identity=False):
         say("Steps before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
             % ("applied" if applying else "put back"))
         say("If the camera does not take a second library in one session, run this again after a cold boot with --replug.")
+    if checked or plan[0] != "check":
+        say("If the camera restarted by itself: plug USB in and run dump_info BEFORE you switch it off or take the battery out. Either can clear the camera's log.")
     ct6 = (rec.get("steps") or [{}])[-1].get("ct6") or {}
     if ct6.get("library_sent") and ct6.get("library_on_camera_after") is not False:
         say("This step's library may still be on the camera's service partition (a cold boot does not remove it). It is not loaded again")
@@ -446,7 +534,7 @@ def main():
     ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, and the whole run as ONE simulated session; nothing is sent")
     ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug in between "
                                                           "(and the newest saved check_readonly must say READY first); putback always runs so")
-    ap.add_argument("--movie-check", action="store_true", help="with apply, screen or a switch: end with the read-only session in movie mode (a second connection)")
+    ap.add_argument("--movie-check", action="store_true", help="with apply, screen or a switch: end with the read-only session in movie mode (a second connection): are the steps still in place?")
     ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MP4 header heights (N19); the headers keep saying 3840x2160")
     ap.add_argument("--variant-b", action="store_true", help="with apply or putback: the sensor step's variant B (B5 / B6: first phase-detect row 145, read-out length 2020)")
@@ -511,7 +599,7 @@ def main():
         if CLEAR57 not in steps:
             say("  (if the 5.7K put back K17 runs, UC16 follows at the end: %s)" % fx30_run.WRITE_STEPS[CLEAR57][2])
     if movie:
-        say("  then one read-only session (dump) in Movie: it records the state for the report. Nothing is written in it.")
+        say("  then one read-only session (dump) in Movie: whether the steps are still in place, and the state for the report. Nothing is written in it.")
     elif a.movie_check:
         say("  (--movie-check goes with apply, screen or a switch: there is no closing session after %s)" % a.what)
     if a.dry_run or a.selftest:
@@ -527,6 +615,8 @@ def main():
         if one:
             say()
             one_session_selftest(plan, identity)
+        if movie:
+            replug_selftest()
         say()
         say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
@@ -614,8 +704,8 @@ def main():
     if a.what == CLEAR57_FORM:
         say("KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     elif a.what not in READ_ONLY:
-        say("A cold boot (battery out for 10 seconds) returns the camera to stock. On the A7S III the power switch did too:")
-        say("so KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
+        say("A cold boot (battery out for 10 seconds) returns the camera to stock. The power switch alone does not: on FX30s it left the encoder's part.")
+        say("So KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what in INDEPENDENT:
         pass
     elif a.what in ("playback", "playback-putback"):
@@ -667,6 +757,7 @@ def main():
             say("Steps before it are %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
             if k == CLEAR57:
                 say("If it says 'nothing is written': the saved 5.7K setting holds neither 3 nor the camera's own 0, or its surroundings are not as expected.")
+            say("If the camera restarted by itself: plug USB in and run dump_info BEFORE you switch it off or take the battery out. Either can clear the camera's log.")
             say("Please send the newest folders in camera_private.")
             raise SystemExit(1)
         if k == "K17" and CLEAR57 not in todo:       # a plain putback that met a 5.7K state: the saved setting as well
@@ -675,6 +766,17 @@ def main():
         steps = tuple(todo)
     say()
     say("All %d steps passed (%s)." % (len(steps), a.what))
+    info = "dump_info_57" if "K5" in steps else "dump_info"
+    in_memory = applying or a.what in ("flash", "cardspeed")          # a run that put something into the camera's memory
+    if in_memory:
+        then = ("the steps are gone: its next", "clip is an ordinary one, and %s says so." % info)
+        if a.what == "screen":
+            then = ("the screen step is gone,", "and dump_info says so.")
+        elif not closing:                            # the playback, flash, card-speed, hot-pixel and roll-lock steps: a dump does not look at their places
+            then = ("this step is gone;", "dump_info reads from the camera's own log whether it restarted.")
+        say("DONE means that every place was written, and read back from the camera, in this USB session. It holds until the camera restarts. A camera can")
+        say("  restart by itself, and that is easy to miss: the screen goes dark for a moment and the camera is on again. Then %s" % then[0])
+        say("  %s" % then[1])
     if a.what == CLEAR57_FORM:
         say("The setting is at the camera's own value in memory (if UC16 said NOTHING TO DO, it was there already).")
         for line in CLEAR57_SAVE_STEPS:
@@ -703,7 +805,7 @@ def main():
         say("     Did the flash fire? Is the frame lit evenly, lit only in a band, or not lit?")
         say("  6. Then 1/15 s and 1/30 s, one still each: where does a dark band appear? (expected near 1/15 s or 1/30 s: the sensor's read-out)")
         say("  7. Plug USB in again (a still mode) and run flash_check once, with the flash on the camera and switched on.")
-        say("Do not use TTL, wireless or high-speed sync for this test. If the camera stops or freezes: battery out for 10 seconds (that also")
+        say("Do not use TTL, wireless or high-speed sync for this test. If the camera freezes: battery out for 10 seconds (that also")
         say("returns it to stock). To return to stock without that: flash_putback, then Movie and back to a still mode.")
     elif a.what == "flash-putback":
         say("The external-flash step is put back. The flash ban returns at the next switch to Movie and back to a still mode (or a cold boot).")
@@ -747,7 +849,7 @@ def main():
         say("  goes by the menu's record setting, not by the real rate.")
         say("  SteadyShot: Off or Standard, not Active (Active asks for a larger picture than the 5.7K records hold).")
         say("  Do not play 5.7K clips back on the camera (they do not play on the A7 IV either). Check them on a computer.")
-        say("  If the camera stops, restarts or records a broken file: set a still mode, replug USB and run dump_info_57, then send camera_private.")
+        say("  If it records a broken file: set a still mode, replug USB and run dump_info_57, then send camera_private.")
     if "B5" in steps:
         say("The sensor step is VARIANT B (first phase-detect row 145, read-out length 2020). Please say so in your report.")
     elif switching:
@@ -773,17 +875,27 @@ def main():
         say("Please test, in this order, and write down what each does:")
         say("  1. Unplug USB. Press the playback button and open an ordinary clip (16:9, e.g. 4K or HD, recorded without the open-gate state).")
         say("  2. Then ONE open-gate 3840x2560 clip. If it says 'Unable to display': do NOT try again (a retry froze an FX3 before);")
-        say("     leave playback and report. If the camera freezes or restarts: pull the battery for 10 seconds.")
+        say("     leave playback and report. If the camera freezes: pull the battery for 10 seconds.")
         say("  3. If it plays: does it show the whole 3:2 frame, and does it play to the end?")
         say("Then send the newest folders in camera_private. To put it back: playback-putback, or battery out for 10 seconds.")
     elif a.what == "playback-putback":
         say("The playback decoder is stock again (4096x2160).")
+    if in_memory and not closing:
+        for line in restarted():
+            say(line)
     if closing:
+        in_place = None
         if not movie:
-            say(">>> BEFORE you unplug: set %s. Then unplug USB." % MOVIE)
+            say(">>> BEFORE you unplug: set %s. Then unplug USB and look at the rear screen." % MOVIE)
+            say(">>> Then plug USB in again, still in Movie, and run %s BEFORE you switch the camera off or take the battery out: its last lines" % info)
+            say("    say whether the steps are still in place, or whether the camera restarted by itself.")
         else:
-            movie_session("dump57" if "K5" in steps else "dump")
+            in_place = movie_session("dump57" if "K5" in steps else "dump")
         say()
+        if in_place is False:
+            say("Please send the newest folders in camera_private: the last one holds what was read just now. To try again: battery out for 10 seconds, switch on")
+            say("  in a still mode, and run %s." % ("this once more" if not switching else "open_gate_apply_variant_b" if a.what == "switch-to-b" else "open_gate_apply"))
+            return
         say("Record in XAVC S 4K at 24p (23.98p), or 25p on a PAL camera. XAVC HS 4K: testers report that its 4:2:2 10-bit settings restart the")
         say("  camera when recording starts (the patch is gone after the restart); 4:2:0 recorded for some. Use XAVC S unless you are testing HS.")
         say("  Power: switching the camera off for more than about ten seconds removes the image processor's part and keeps the encoder's part,")
@@ -794,7 +906,8 @@ def main():
         if "B5" not in steps:
             say("A/B test: if the picture fills the frame but its colours are wrong, set a still mode and run open_gate_switch_to_b (the sensor")
             say("  step's variant B: two values differ), record again and report both. If the picture does not fill the frame, B will not help.")
-        say("If the camera stops or restarts: do NOT pull the battery yet. Choose a still mode, replug USB and run dump_info, then send camera_private.")
+        for line in restarted(info):
+            say(line)
         say("To return to stock: battery out for 10 seconds.")
 
 

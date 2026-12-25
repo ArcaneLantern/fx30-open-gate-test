@@ -28,6 +28,10 @@ software is the FX3's moved; its image processor's sensor tables have the A7 IV'
 Kit v2 (2026-11-26, after the first camera runs): the sensor design is ogsq_fx30_v2, which also writes the sensor's own window registers (the
 register matrix's column 1). v1 left them stock, so the sensor sent 3348 rows while the tables said 3968: picture in the top 2160 of 2560 rows,
 black below, blue cast (three cameras). The dump now reads the sensor's registers and says so when they and the stored record disagree.
+
+Kit 1.2 (2026-12-24): a check or a dump ends with WHAT THIS SAYS, in plain words: whether the open gate is in place, whether everything is back at
+stock after a run that ended in DONE, or whether only the encoder side is left (a mixed state); a dump also reads the crash record in the
+image processor's own log. A step's DONE holds only until the camera restarts. No library changed.
 """
 import argparse
 import json
@@ -277,6 +281,173 @@ def check_result(data):
             "s3": s3, "_pages": pages}
 
 
+# WHAT A CHECK OR A DUMP SAYS ABOUT A RESTART (kit 1.2, 2026-12-24; carried over from kit 0.5 of zve10ii-open-gate-test, its issue 17). A step says DONE after it
+# has read every place back; a restart of the camera then takes the steps away, and a camera can restart by itself. The image processor (the coprocessor) keeps
+# its log at 0xe0000 over such a restart (a battery pull clears it, switching off can) and writes a crash record into it first.
+# The record's task, cause, pc and lr are shown as the log gives them. No time is given: the ZV-E10 II's kit works one out from two registers, and at the same place
+# the FX30 6.01 uses those registers for other things (PORT_NOTES.md, The crash record in a dump). No FX30's log with a crash record has been seen yet.
+KEPT_LOG, KEPT_LOG_BYTES = 0xE0000, 0x20000
+# The steps whose places a check and a dump look at: the open gate's and the screen's. The playback, flash, card-speed, hot-pixel and roll-lock steps (P, F, V, D, E, I)
+# change other places, so a run of only those says nothing about what is found here. UC16 clears a saved byte.
+LOOKED_AT = tuple(k for k in WRITE_STEPS if k[0] in "LBNSKM")
+
+
+def crash_records(text):
+    """The crash records in the text of the image processor's kept log, oldest first: task, cause, pc and lr of each."""
+    out = []
+    for part in text.split("[register dump]")[1:]:
+        part = part.split("kprint log @")[0]                                # up to the first line of the next start
+        reg = {k: int(v, 16) for k, v in re.findall(r"\b(lr|pc): (0x[0-9a-fA-F]{8})", part.split("[stack dump]")[0])}
+        task, cause = re.search(r"Running Task: (\S+)", part), re.search(r"cause: \d+\(([^)]+)\)", part)
+        out.append({"task": task.group(1) if task else None, "cause": cause.group(1) if cause else None, "pc": reg.get("pc"), "lr": reg.get("lr")})
+    return out
+
+
+def kept_log(blob):
+    """The image processor's kept log: how often it has started again since the log was cleared, and the crash records. None if it is not there."""
+    if not blob or blob[:4] != b"GOLK":
+        return None
+    text = blob[12:16 + struct.unpack_from("<I", blob, 4)[0]].decode("latin-1")
+    return {"started_again": text.count("Detect & keep kprint log"), "crash_records": crash_records(text)}
+
+
+def site_counts(f):
+    """The places on the image processor that were read: (how many, the camera's own value, this kit's value). A place whose value the camera fills in at run time
+    counts only if that value is a known one."""
+    st = [s["state"] for s in f["coprocessor_sites"] if not s["name"].startswith("stored_record_") and "not counted" not in s["state"] and s["state"] != "NOT READ"]
+    st += ["STOCK" if v.startswith("stock") else "TARGET" for v in f["stored_records"].values() if v.startswith(("stock", "applied"))]
+    return len(st), st.count("STOCK"), st.count("TARGET") + st.count("TARGET-B")
+
+
+def unread(f):
+    """How many places on the image processor could not be read."""
+    return sum(s["state"] == "NOT READ" for s in f["coprocessor_sites"])
+
+
+def encoder_counts(f):
+    """The places on the encoder side, libmpr.so and av-cam.bin: (how many, the camera's own value, this kit's value). (0, 0, 0) if one of the two was not read."""
+    lm = [ln.rsplit("  ", 1)[-1] for ln in f["libmpr_sites"]]
+    av = f["avcam_stock"] + f["avcam_target"] + f["avcam_other"]
+    return (len(lm) + av, lm.count("STOCK") + f["avcam_stock"], lm.count("TARGET") + f["avcam_target"]) if lm and av else (0, 0, 0)
+
+
+def encoder_side(f):
+    """The encoder side in words. The 5.7K check and dump know the 5.7K values, the ordinary ones the 4K values."""
+    n, stock, ours = encoder_counts(f)
+    size, full, plain = ("5.7K", "K19, 5760x3840", "M19") if "5.7K" in f["header"] else ("4K", "L19, 3840x2560", "N19")
+    if not n:
+        return "not read"
+    if stock == n:
+        return "stock"
+    if ours == n:
+        return "%s open gate applied (%s)" % (size, full)
+    if stock + ours == n and not f["avcam_stock"]:
+        return "%s open gate applied without the MP4 header sizes (%s)" % (size, plain)
+    if not ours:
+        return "%d of %d places hold neither the camera's own value nor the %s open gate's" % (n - stock, n, size)
+    return "%d of %d places hold the %s open gate's values, %d the camera's own, %d neither" % (ours, n, size, stock, n - stock - ours)
+
+
+def all_stock(f):
+    """Nothing of the open gate is in place: the image processor and the encoder side hold the camera's own values."""
+    (n, stock, _), (en, estock, _) = site_counts(f), encoder_counts(f)
+    return bool(n and en) and stock == n and estock == en
+
+
+def mixed_state(f):
+    """The image processor is back at its own values and the encoder side is not: what the power switch leaves on an FX30 (README, What testers have reported)."""
+    (n, stock, _), (en, estock, _) = site_counts(f), encoder_counts(f)
+    return bool(n and en) and stock == n and estock < en
+
+
+def newest_applied(sessions):
+    """The newest saved run that wrote steps of the open gate or the screen, if it applied any: {"folder", "what", "steps", "started_utc"}. None if it only put
+    back, or if there is none. sessions: (folder name, manifest), newest first."""
+    for folder, man in sessions:
+        res = man.get("results") or {}
+        one = res.get("one_session")
+        if one:
+            done = [e.get("step") for e in one.get("steps", []) if e.get("ok")]
+        else:
+            done = [res.get("which")] if (((res.get("ct6") or {}).get("result") or {}).get("s3") or {}).get("ok") else []
+        done = [k for k in done if k in LOOKED_AT]
+        if done:
+            done = [k for k in done if not WRITE_STEPS[k][2].startswith("put back")]
+            return {"folder": folder, "what": res.get("what"), "steps": done, "started_utc": man.get("started_utc")} if done else None
+    return None
+
+
+def ago(started_utc, now=None):
+    """ "3 minutes" since a session's start stamp (20261224T050131Z), or None."""
+    import calendar
+    try:
+        s = (time.time() if now is None else now) - calendar.timegm(time.strptime(started_utc, "%Y%m%dT%H%M%SZ"))
+    except (TypeError, ValueError):
+        return None
+    if s < 0:
+        return None
+    return "%d seconds" % s if s < 90 else "%d minutes" % round(s / 60) if s < 5400 else "%d hours" % round(s / 3600)
+
+
+def what_it_says(f, applied=None, now=None):
+    """The state of the camera in plain words, from a check's or a dump's facts and the newest run that applied steps (newest_applied)."""
+    (n, stock, ours), (en, estock, eours) = site_counts(f), encoder_counts(f)
+    log = (f.get("decoded") or {}).get("kept_log")
+    crashes = (log or {}).get("crash_records", [])
+    out = []
+    if n and unread(f):
+        out.append("%d place%s on the image processor could not be read. What follows is about the others." % (unread(f), "" if unread(f) == 1 else "s"))
+    if not n:
+        out.append("The places on the image processor were not read, so this cannot say whether the open gate is in place.")
+    elif all_stock(f):
+        out += ["Nothing of the open gate is in place: all %d places on the image processor and the whole encoder side hold the camera's own values (stock)." % n,
+                "  (The playback, flash, card-speed, hot-pixel and roll-lock steps change other places, which this does not look at.)"]
+        if applied:
+            since, steps = ago(applied.get("started_utc"), now), " ".join(applied["steps"])
+            out += ["The newest saved run that applied steps (%s%s) ended with each of them DONE, read back from the camera." % (
+                        "%s: %s" % (applied["what"], steps) if applied.get("what") else steps, "; started %s before this" % since if since else ""),
+                    "  So they were in place then, and the camera has started again since: that puts everything back to stock."]
+            if f.get("decoded") is None:
+                out.append("  Run dump_info before you switch the camera off or take the battery out: it reads whether the camera restarted by itself.")
+            elif crashes and len(crashes) >= log["started_again"]:
+                out.append("  IT RESTARTED BY ITSELF: see the crash record below.")
+            elif crashes:
+                out.append("  Its log shows %d restarts since it was last cleared, %d of them after a crash." % (log["started_again"], len(crashes)))
+            elif log and log["started_again"]:
+                out.append("  Its log shows %d restart%s since it was last cleared, and no crash record: the camera was switched off and on, or it restarted without leaving a record." % (
+                    log["started_again"], "" if log["started_again"] == 1 else "s"))
+            elif log:
+                out.append("  Its log holds no crash: the battery was out, or the camera was switched off and on. If it had restarted by itself before that, the crash record is gone.")
+    elif mixed_state(f):
+        out += ["A MIXED STATE: the image processor is back at stock, but the encoder side is not: %s." % encoder_side(f),
+                "  Do not record like this: on FX30s it gave a 16:9 picture in a taller file.",
+                "  Switching the camera off and on with the battery in can leave this. Unplug USB, take the battery out for 10 seconds, and switch on again."]
+    elif stock == n:
+        out.append("All %d places on the image processor hold the camera's own values (stock). The encoder side was not read, so this cannot say whether anything is left there." % n)
+    else:
+        unknown = n - stock - ours + en - estock - eours
+        out.append("This kit's values are in place at %d place%s on the image processor (of the %d it looks at; no launcher changes all of them). The encoder side: %s." % (
+            ours, "" if ours == 1 else "s", n, encoder_side(f)))
+        if unknown:
+            size, other, tool = ("5.7K", "4K open gate", "dump_info") if "5.7K" in f["header"] else ("4K", "5.7K state", "dump_info_57")
+            out += ["  %d place%s neither the camera's own value nor the %s open gate's. If you applied the %s, that is why: run %s, which knows it." % (
+                        unknown, " holds" if unknown == 1 else "s hold", size, other, tool),
+                    "  If you did not: take the battery out for 10 seconds before you apply again."]
+    if crashes:
+        c1 = crashes[-1]
+        out.append("The image processor's log (kept over a restart; taking the battery out clears it, and switching off can) holds %s task %s, cause %s, pc %s, lr %s." % (
+            "1 crash record:" if len(crashes) == 1 else "%d crash records. The newest:" % len(crashes), c1["task"] or "?", c1["cause"] or "?",
+            *("0x%08x" % v if v is not None else "?" for v in (c1["pc"], c1["lr"]))))
+        if ours:
+            out.append("  It is older than the steps that are in place now: a restart would have undone them.")
+    elif log and not (all_stock(f) and applied):
+        out.append("The image processor's log (kept over a restart; taking the battery out clears it, and switching off can) holds no crash record.")
+    elif log is None and f.get("decoded") is not None:
+        out.append("The image processor's log could not be read, so this cannot say whether the camera crashed.")
+    return out
+
+
+
 def record_state(mode, rec):
     """What one stored record holds at the design's offsets: stock or applied, and in which timing variant (NTSC 60 Hz / PAL 50 Hz)."""
     ref = reference()
@@ -466,6 +637,9 @@ def decode_pages(pages):
                                 "other": sum(g not in (w["stock"], w["new"]) for g, w in zip(got, sw))}
     if disp:
         out["display"] = disp
+    log = kept_log(mem(KEPT_LOG, KEPT_LOG_BYTES))
+    if log is not None:
+        out["kept_log"] = log
     return out
 
 
@@ -600,6 +774,9 @@ def selftest(lib):
           "--remove-only: deletes another step's library of this kit too, writes nothing")
     s, sim, stopped = R.simulate(lib, R.body_remove_only, files={lp: b"someone else's"})
     check(stopped and D not in R.sent(s) and lp in sim.fs, "--remove-only: leaves a file that is none of this kit's")
+    if WHICH in ("dump", "dump57"):
+        for what in restart_selftest():
+            check(True, what)
     check(set(EARLIER_LIBS) <= set(R.KNOWN_LIBS) and all(sha in R.KNOWN_LIBS for _, sha in PINS.values()) and not set(EARLIER_LIBS) & {sha for _, sha in PINS.values()},
           "every library of this kit, current (%d) and earlier (%d), is one a run may delete" % (len(PINS), len(EARLIER_LIBS)))
     check(len(R.refusals(lib)) == 15, "the guard refuses the 15 listed packets (changed library, other paths, backup, flash and debug writes ...)")
@@ -609,7 +786,92 @@ def selftest(lib):
     return done
 
 
+def restart_selftest():
+    """The reading of a restart, on made-up logs, facts and saved sessions (nothing of a tester's). Returns the lines that passed."""
+    done = []
+
+    def check(cond, what):
+        if not cond:
+            raise AssertionError("self-test failed: " + what)
+        done.append(what)
+
+    start, again = "\n\n\n\n\nInitialize kprint log @ 0x000E0000\nFirmVer: made up\n", "\n\nDetect & keep kprint log @ 0x000E0000\nFirmVer: made up\n"
+    other = struct.unpack(">4I", bytes.fromhex("6282786e1c556724ac2ce5da56ecfa80"))      # what the registers and the stack hold: it does not matter here
+
+    def crash(pc, lr, task="SOME_TASK"):
+        return ("Snapshot Debug Image Saved\n\n%s\n[register dump]\nr0: 0x00000000  r1: 0x%08x  r2: 0x00000003  r3: 0x00000008\n"
+                "r8: 0x%08x  r9: 0x%08x r10: 0x00000000  fp: 0x00000001\nip: 0x%08x  sp: 0x02000000  lr: 0x%08x  pc: 0x%08x\n\n[stack dump]\n"
+                "0x02000000: 0x%08x 0x%08x 0x%08x 0x%08x\n\n[current task]\ncpu: 0, Task Context,\n"
+                "Running Task: %s (tid:0x00000001)\n\n[Exception Syndrome]\ncause: 4(data abort)\n" % (("=" * 78,) + other + (lr, pc) + other + (task,)))
+
+    def log(text):
+        raw = text.encode("latin-1")
+        return (b"GOLK" + struct.pack("<II", len(raw) - 4, 0) + raw).ljust(KEPT_LOG_BYTES, b"\xff")
+
+    k = kept_log(log(start))
+    check(k == {"started_again": 0, "crash_records": []} and kept_log(b"\xff" * KEPT_LOG_BYTES) is None and kept_log(None) is None,
+          "kept log: a cold start holds no crash record; no log there reads as none")
+    k = kept_log(log(start + crash(0x00123456, 0x00123401) + again + crash(0x00234568, 0x00234561, "OTHER_TASK") + again))
+    check(k == {"started_again": 2, "crash_records": [{"task": "SOME_TASK", "cause": "data abort", "pc": 0x123456, "lr": 0x123401},
+                                                       {"task": "OTHER_TASK", "cause": "data abort", "pc": 0x234568, "lr": 0x234561}]},
+          "kept log: two crash records, each with its task, cause, pc and lr, and nothing more")
+
+    def facts(states, enc=(6, 101), all_lm=6, all_av=101, record="stock (NTSC)", header="fx30read fx30read_v2 dump for ILME-FX30 6.01; read-only", neither=0, **dec):
+        lm, av = enc                                                                    # how many places of each encoder file hold the camera's own value
+        return {"header": header, "coprocessor_sites": [{"name": "cell%02d" % i, "state": s} for i, s in enumerate(states)]
+                + [{"name": "stored_record_0x8c0", "state": "OTHER (not counted: filled at run time)"}, {"name": "outsize", "state": "OTHER (not counted: filled at run time)"}],
+                "stored_records": {"0x8c0": record}, "libmpr_sites": ["lm 0x%x bytes 00  %s" % (i, "STOCK" if i < lm else "TARGET") for i in range(all_lm)],
+                "avcam_stock": av, "avcam_target": all_av - av - neither, "avcam_other": neither, **({"decoded": dec} if dec else {})}
+
+    step = lambda k, ok=True: {"step": k, "ok": ok}
+    run = lambda steps, what="apply": ("CT6_x", {"started_utc": "20261224T050000Z", "results": {"which": "one_session", "what": what, "one_session": {"steps": steps}}})
+    alone = lambda k: ("CT6_z", {"started_utc": "20261224T050000Z", "results": {"which": k, "ct6": {"result": {"s3": {"ok": True}}}}})
+    applied = newest_applied([("CT6_y", {"results": {"which": "dump", "ct6": {"result": {"s3": {}}}}}), run([step("check"), step("F19")], "flash"),
+                              run([step("check"), step("L5"), step("L16"), step("E15"), step("D16")])])
+    check(applied and applied["steps"] == ["L5", "L16"] and newest_applied([alone("L6"), alone("L17"), run([step("L5")])]) is None
+          and newest_applied([run([step("check"), step("L5", False)]), run([step("check"), step("UC16")])]) is None and newest_applied([]) is None
+          and newest_applied([run([step("L6"), step("B5")], "switch-to-b")])["steps"] == ["B5"] and newest_applied([alone("S16"), alone("L19")])["steps"] == ["S16"],
+          "saved sessions: the newest run that applied steps this reads is found; a put back after it, or no DONE step, counts as none; a flash step alone is passed over")
+    now = 1798088580.0                                                                  # 2026-12-24 05:03:00 UTC: three minutes after the made-up run
+    say = lambda f, applied=applied: "\n".join(what_it_says(f, applied, now))
+    one, none = kept_log(log(start + crash(0x00123456, 0x00123401) + again)), kept_log(log(start))
+    text = say(facts(["STOCK"] * 3, kept_log=one))
+    check("Nothing of the open gate is in place: all 4 places" in text and "apply: L5 L16; started 3 minutes before this" in text and "RESTARTED BY ITSELF" in text
+          and "task SOME_TASK, cause data abort, pc 0x00123456, lr 0x00123401." in text and "seconds after" not in text,
+          "everything stock after a run that ended DONE, and a crash record: the text says that the camera restarted by itself, with task, cause, pc and lr, and no time")
+    text = say(facts(["STOCK"] * 3, kept_log=none))
+    check("started again since" in text and "holds no crash" in text and "BY ITSELF" not in text, "the same without a crash record: no claim that it restarted by itself")
+    text = say(facts(["STOCK"] * 3, kept_log=kept_log(log(start + again))))
+    check("shows 1 restart since" in text and "BY ITSELF" not in text, "a restart without a crash record: said so, without a claim")
+    text = say(facts(["STOCK"] * 3))
+    check("Run dump_info before you switch the camera off or take the battery out" in text and "log" not in text, "the same from a check, which reads no log: it points to dump_info")
+    text = say(facts(["STOCK"] * 3, kept_log=none), None)
+    check("Nothing of the open gate is in place" in text and "does not look at" in text and "started again" not in text and "holds no crash record" in text,
+          "everything stock and no run before it: no restart is claimed, and the steps it does not look at are named")
+    text = say(facts(["TARGET", "TARGET-B", "STOCK"], (0, 0), kept_log=one))
+    check("in place at 2 places on the image processor (of the 4" in text and "4K open gate applied (L19" in text and "started again since" not in text and "1 crash record" in text
+          and "older than the steps" in text, "the open gate in place (variant B counts as this kit's): said so, and an older crash record is still shown")
+    text = say(facts(["TARGET"] * 3, (2, 0))) + say(facts(["TARGET"] * 3, (0, 0), 14, 296, header="fx30read fx30read_v2 5.7K dump for ILME-FX30 6.01; read-only"))
+    check("without the MP4 header sizes (N19)" in text and "5.7K open gate applied (K19" in text and "neither" not in text, "the encoder side: without the header sizes, and the 5.7K state, by name")
+    text = say(facts(["STOCK"] * 3, (0, 0), other_log=1))
+    check("MIXED STATE" in text and "4K open gate applied" in text and "Unplug USB" in text and "log could not be read" in text,
+          "the image processor at stock and the encoder side not: a mixed state, with the way out")
+    text = say(facts(["STOCK"] * 3, (6, 0), 6, 0))
+    check("encoder side was not read" in text and "Nothing of" not in text and "MIXED" not in text, "the encoder side not read: neither called stock nor a mixed state")
+    text = say(facts(["TARGET", "OTHER", "STOCK"], (0, 60), neither=20))
+    check("21 places hold neither" in text and "run dump_info_57, which knows it" in text and "27 of 107 places hold the 4K" in text, "the 5.7K state read by the ordinary dump: it points to dump_info_57")
+    text = say(facts(["STOCK"] * 3, record="applied (NTSC)"))
+    check("Nothing of" not in text and "in place at 1 place on" in text and "MIXED" not in text and "were not read" in say(facts([], record="not read")),
+          "a stored record of this kit is not called stock, and a reading without the places says so")
+    f = facts(["STOCK", "NOT READ", "NOT READ"])
+    text = say(f)
+    check(site_counts(f) == (2, 2, 0) and "2 places on the image processor could not be read" in text and "all 2 places" in text and "neither" not in text
+          and "were not read" in say(facts(["NOT READ"] * 3, record="not read")), "a place that could not be read is not counted, and the text says how many there are")
+    return done
+
+
 def report(session, facts, which):
+    """Save the report and show its main lines. Returns the lines of WHAT THIS SAYS for a check or a dump run on its own: main() prints them last."""
     f = facts["s3"]
     if which in WRITE_STEPS:
         lines = ["FX30 6.01 step %s: %s" % (which, f["what"]), "OUTCOME: %s" % f["outcome"], str(f["outcome_line"])]
@@ -626,6 +888,10 @@ def report(session, facts, which):
     lines = ["FX30 6.01 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], f["verdict"],
              "identity: %d same, %d differ" % (f["identity_same"], f["identity_differs"]),
              "kernel: %s" % f["kernel_version"], "command line: %s" % f["kernel_command_line"]]
+    alone = getattr(session, "step", None) is None                      # not the check at the start of an apply's one session (one_session.StepSession)
+    words = ["WHAT THIS SAYS:"] + ["  " + w for w in what_it_says(f, newest_applied(saved_manifests()))] if alone else []
+    lines += words
+    head = len(lines)
     for s in f["coprocessor_sites"]:
         lines.append("  coprocessor %-22s %s len %-4d %s%s" % (s["name"], s["address"], s["length"], s["state"], "" if s["shown"] is None else "  (" + s["shown"] + ")"))
     lines.append("stored records of the five open-gate modes: " + ", ".join("%s %s" % kv for kv in f.get("stored_records", {}).items()))
@@ -685,19 +951,31 @@ def report(session, facts, which):
             for t, rw in dp.get("frame_rectangles_16x9_picture", {}).items():
                 lines.append("  frame table %s: row 0 %s, row 1 %s, row 2 %s" % (t, rw["row0"], rw["row1"], rw["row2"]))
     session.save_bytes("fx30_report.txt", ("\n".join(lines) + "\n").encode())
-    for ln in lines[:8] + lines[-6:]:
+    for ln in lines[:6] + lines[head:head + 2] + lines[-6:]:
         session.say(ln)
+    return words
+
+
+def saved_manifests():
+    """The saved sessions of this kit, newest first: (folder name, manifest). A session still running has none."""
+    root = c.PRIVATE_ROOT
+    if not root.is_dir():
+        return
+    for folder in sorted((p for p in root.iterdir() if p.is_dir() and p.name.startswith("CT6_")), reverse=True):
+        try:
+            man = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(man, dict):
+            yield folder.name, man
 
 
 def last_saved_sha():
     """The SHA-256 of the result the newest saved session of this kit fetched, or None."""
-    root = c.PRIVATE_ROOT
-    if not root.is_dir():
-        return None
-    for folder in sorted((p for p in root.iterdir() if p.is_dir() and p.name.startswith("CT6_")), reverse=True):
+    for _, man in saved_manifests():
         try:
-            return json.loads((folder / "manifest.json").read_text(encoding="utf8"))["results"]["ct6"]["result"]["sha256"]
-        except (OSError, KeyError, TypeError, ValueError):
+            return man["results"]["ct6"]["result"]["sha256"]
+        except (KeyError, TypeError):
             continue
     return None
 
@@ -737,6 +1015,7 @@ def main():
     import ct1_stage2_service as service
     R.CLEAR_SHA = a.clear_result or last_saved_sha()
     body = R.body_remove_only if a.remove_only else R.body_run
+    words = []
     with c.Session("remove_only" if a.remove_only else "fx30_%s" % a.which, test="CT6") as session:
         session.results.update(firmware_shown_on_camera=a.firmware_shown, model=MODEL, which=a.which, library_sha256=PINS[a.which][1],
                                pc={"platform": platform.platform(), "python": sys.version.split()[0]})
@@ -748,7 +1027,7 @@ def main():
                 pages = facts.pop("_pages", {})
                 for addr, (name, blob) in sorted(pages.items()):
                     session.save_bytes("cp_%s_%08x.bin" % (name, addr), blob)
-                report(session, facts, a.which)
+                words = report(session, facts, a.which) or []
         finally:
             time.sleep(3)
             c.print_pnp(session, "after the stop request")
@@ -757,9 +1036,11 @@ def main():
                 "yes" if out.get("library_sent") else "no",
                 {False: "no (confirmed)", True: "YES", None: "not sent" if not out.get("library_sent") and not a.remove_only else "UNKNOWN"}[out.get("library_on_camera_after")]))
             if a.which in WRITE_STEPS:
-                print("This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. On the A7S III the power switch did too: keep the camera on between steps.")
+                print("This was a WRITE step. What it wrote stays until the camera restarts. A cold boot (battery out for 10 seconds) undoes everything written; the power switch alone does not (on FX30s it left the encoder's part). Keep the camera on between steps.")
             else:
                 print("Nothing on the camera was changed. Unplug and replug the USB cable before another run; a cold boot (battery out) clears the result file.")
+    if words:                                       # last on the screen, after the session has closed
+        print("\n" + "\n".join(words), flush=True)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
  "title": "FX30 open gate",
  "subtitle": "Firmware 6.01 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
  "kit_name": "FX30 open gate test kit",
- "kit_version": "1.1",
+ "kit_version": "1.2",
  "kit_build": "373b87dbe19ca3cb076fd1d6f5cc6202",
  "contributors": "Maximapple, gudelgado1, jeromykovatana, t2r05, leogenot (macOS layer); details in NOTICE",
  "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx30_apply.py",
@@ -33,7 +33,7 @@
     "--movie-check"
    ],
    "default": false,
-   "text": "After an apply: one more read-only session in Movie (unplug, set Movie, plug in again). On the A7S III it corrected a glitchy live view; a short recording does the same. Nothing is written in it."
+   "text": "After an apply: one more read-only session in Movie (unplug, set Movie, plug in again). It says whether the steps are still in place or the camera restarted by itself (a restart can be quick and easy to miss). On the A7S III it also corrected a glitchy live view; a short recording does the same. Nothing is written in it."
   },
   {
    "name": "4-Axis Anamorphic IBIS Roll Lock (offline-emulated)",
@@ -67,7 +67,8 @@
  "before": [
   "Cold boot the camera (battery out for 10 seconds), then switch it on in a still mode (P, A, S or M).",
   "File Format XAVC S 4K at 24p (25p on a PAL camera). USB Connection Mode: Mass Storage. Keep the camera on throughout.",
-  "Afterwards unplug the cable and set Movie. Do not play clips back on the camera while it is applied."
+  "Afterwards unplug the cable and set Movie. Do not play clips back on the camera while it is applied.",
+  "DONE holds until the camera restarts. If the camera restarts by itself: do not switch it off, leave the battery in, run dump_info and send camera_private."
  ],
  "actions": [
   {
